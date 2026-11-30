@@ -180,7 +180,12 @@ python run.py publications <folder>             # every lab; 15-30 minutes, cach
 python run.py publications <folder> --limit 20  # quick test on the 20 most recent labs
 ```
 
-Writes `out/internal/publications.xlsx`:
+Writes `out/internal/publications.html` and `out/internal/publications.xlsx`. The page is one
+self-contained file (it opens offline and can be emailed) that goes from every paper found down to
+the ones to raise with a lab, then the credited papers with their co-author and methods checks, then
+searchable lists; its wording comes from `core-config.yaml`. Point the user to the page first. Both
+files have lab and person names: keep them inside the core. Example made from simulated data:
+`docs/paper-check-example.html` in the GitHub repository. The workbook's sheets:
 - **Core not named**: full text checked, none of the names found.
 - **Can't check**: only the abstract is free. Someone must read the paper.
 - **Names the core**: for annual and RCCI reports.
@@ -205,7 +210,9 @@ other universities' cores, and an excerpt can miss the instrument. Have every cr
 read (reviewer agents in parallel, about 60 papers each, using the excerpts in
 `methods_check.json` and the Europe PMC full text). Each reviewer writes
 `paper_review/methods_review<N>.json`: a list of `{key, our_core: yes|no|unclear,
-methods: core_written|not_core_written|unclear|no_ms, confidence, evidence}`.
+methods: core_written|not_core_written|unclear|no_ms, confidence, evidence, basis:
+full_text|excerpts}`. Use `excerpts` when Europe PMC wouldn't serve the full text and the call rests
+only on the excerpts; the workbook and page then label it "From excerpts only".
 `not_core_written` must be obvious: a one-line "sent to the core" or "as described
 previously", or methods for work done in the lab's own instrument or elsewhere. A missing grant
 line alone is not enough. Run `run.py publications <folder>` again: the reviewers' answers

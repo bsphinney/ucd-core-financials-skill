@@ -11,7 +11,7 @@ def test_zip_contents(tmp_path):
     z = build_zip(SKILL_ROOT, tmp_path / "ucd-core-financials.zip")
     names = zipfile.ZipFile(z).namelist()
     top = "ucd-core-financials/"
-    for need in ["SKILL.md", "run.py", "requirements.txt", "core_financials/cli.py", "assets/dashboard_template.html",
+    for need in ["SKILL.md", "run.py", "requirements.txt", "core_financials/cli.py", "assets/dashboard_template.html", "assets/paper_check_template.html",
                  "reference/pulling-reports.md", "sample_data/example_core/core-config.yaml"]:
         assert top + need in names, need
     for bad in ["tests/", "docs/", "tools/", "__pycache__", ".git/", "/out/", ".superpowers", "affiliations.csv"]:

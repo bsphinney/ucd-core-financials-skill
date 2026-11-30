@@ -87,7 +87,18 @@ have Claude read papers. The steps:
    core and asks whether its mass spec methods look like the core's own write-up. Claude
    reviews these too ([SKILL.md](SKILL.md), step 9).
 
-The result is `out/internal/publications.xlsx`. Its sheets:
+The results are written twice, to the same folder.
+
+**`out/internal/publications.html`** is one web page. It goes from every paper found down to
+the few worth raising with a lab, then shows the credited papers with their co-author and
+methods checks, then searchable lists. It's a single file that opens offline, so it can be
+emailed. [**See an example**](https://htmlpreview.github.io/?https://github.com/bsphinney/ucd-core-financials-skill/blob/main/docs/paper-check-example.html)
+made from simulated data for a fictional "Example Proteomics Core": every lab, person, paper
+and journal in it is made up (`python sample_data/paper_check_example.py` rebuilds it).
+
+![The paper check page, made from simulated data](docs/images/paper_check.png)
+
+**`out/internal/publications.xlsx`** has the same results as sheets:
 
 | Sheet | What's in it |
 |---|---|
@@ -129,7 +140,7 @@ python run.py build sample_data/example_core
   `build` never goes online.
 - `out/share/` and `benchmark.csv` contain percentages, ratios, counts and days only:
   no dollar amounts, no lab, PI or person names.
-- `dashboard.html`, `out/internal/` (including `publications.xlsx`), `usership.xlsx` and `facts.json` contain dollar
+- `dashboard.html`, `out/internal/` (including `publications.xlsx` and `publications.html`), `usership.xlsx` and `facts.json` contain dollar
   amounts and lab names. Keep them inside the core and its finance staff.
 - The staff edition removes individual salary and benefit accounts.
 - GLIDE cardholder and traveller names are never read.

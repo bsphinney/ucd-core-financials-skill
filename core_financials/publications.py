@@ -488,7 +488,8 @@ def classify_methods(recs: list[dict], reviews: dict | None = None) -> dict:
         read = {"core_written": MC_CORE, "not_core_written": MC_NOT, "unclear": f"{MC_CANT}: read, unclear",
                 "no_ms": f"{MC_CANT}: the core's work wasn't mass spec"}.get(rv.get("methods"))
         if read:
-            res = (read, f"Read: {rv.get('evidence', '')}")
+            how = "From excerpts only" if rv.get("basis") == "excerpts" else "Read"
+            res = (read, f"{how}: {rv.get('evidence', '')}")
         out[r["key"]] = {"methods": res[0], "methods_detail": res[1]}
     return out
 

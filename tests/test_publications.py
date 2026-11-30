@@ -152,7 +152,10 @@ def test_cli_publications_runs_with_offline_client(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(P, "EuropePMC", lambda *a, **k: FakeClient())
     assert cli.main(["publications", str(folder), "--limit", "5"]) == 0
     assert (folder / "out" / "internal" / "publications.xlsx").exists()
-    assert "Follow up" in capsys.readouterr().out
+    page = (folder / "out" / "internal" / "publications.html").read_text()
+    assert "Example Imaging Core" in page and "Imaging Core Facility" in page
+    out = capsys.readouterr().out
+    assert "Follow up" in out and "publications.html" in out
 
 
 def test_paper_naming_another_facility_is_not_flagged():

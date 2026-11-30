@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Paper check written by the ucd-core-financials skill (run.py publications). One reading column: the question,
+   the narrowing funnel, the papers to act on, then the supporting lists in tabs. Data is inlined below. */
+:root{--bg:#f4f6f9;--panel:#ffffff;--fg:#14202e;--fg2:#56637a;--line:#dce2ea;--accent:#022851;--gold:#a87b00;
+--flag:#b3261e;--flagbg:#fbe9e7;--cant:#8a5a00;--cantbg:#fff3d6;--other:#4b5563;--otherbg:#eceff3;--named:#1f7a4f;--namedbg:#e3f3ea;
+--display:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,-apple-system,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1522;--panel:#122033;--fg:#e7edf5;--fg2:#a3b1c4;--line:#24364d;--accent:#9cc2ff;--gold:#ffbf00;
+--flag:#ff8a80;--flagbg:#3a1a19;--cant:#ffcf66;--cantbg:#3a2f0e;--other:#c5ccd6;--otherbg:#243244;--named:#5fd3a0;--namedbg:#143326;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1522;--panel:#122033;--fg:#e7edf5;--fg2:#a3b1c4;--line:#24364d;--accent:#9cc2ff;--gold:#ffbf00;
+--flag:#ff8a80;--flagbg:#3a1a19;--cant:#ffcf66;--cantbg:#3a2f0e;--other:#c5ccd6;--otherbg:#243244;--named:#5fd3a0;--namedbg:#143326;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.55 var(--body)}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 16px 56px;display:grid;gap:28px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+h1{font-size:30px;line-height:1.15;max-width:24ch} h2{font-size:21px} h3{font-size:15px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-weight:600}
+.lede{color:var(--fg2);max-width:70ch;margin:8px 0 0;font-size:15.5px}
+.banner{background:var(--cantbg);color:var(--cant);border-radius:8px;padding:10px 14px;font-weight:600;margin-bottom:14px}
+section{display:grid;gap:14px;min-width:0}
+.sub{color:var(--fg2);margin:0;max-width:75ch}
+.funnel{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.step{display:grid;grid-template-columns:120px 1fr;gap:16px;align-items:start;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.step .num{font:600 30px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent)}
+.step .num small{display:block;font:500 12px var(--body);color:var(--fg2);margin-top:4px}
+.step p{margin:2px 0 0;color:var(--fg2)}
+.split{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.step.final{border:2px solid var(--flag)}
+.step.final .num{color:var(--flag)}
+@media (max-width:560px){.step{grid-template-columns:1fr;gap:6px}}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.flag{background:var(--flagbg);color:var(--flag)} .cant{background:var(--cantbg);color:var(--cant)}
+.other{background:var(--otherbg);color:var(--other)} .named{background:var(--namedbg);color:var(--named)}
+.note{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:8px;padding:12px 16px;font-size:14px}
+.note p{margin:0 0 6px} .note p:last-child{margin:0}
+.note ul{margin:4px 0 0;padding-left:20px;display:grid;gap:4px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tools input{flex:1 1 260px;min-width:0;font:inherit;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
+.count{color:var(--fg2);font-size:13px;font-variant-numeric:tabular-nums}
+.tbl{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:760px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg2);font-weight:600;background:var(--panel);white-space:nowrap}
+td.d{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--fg2)}
+td.t a{color:var(--fg);text-decoration:none;font-weight:500} td.t a:hover{text-decoration:underline}
+td.t>span{font-weight:500}
+td small,.small{display:block;color:var(--fg2);font-size:12.5px;margin-top:2px}
+.empty{padding:28px;text-align:center;color:var(--fg2)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px}
+.tabs button{font:600 13.5px var(--body);padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.tabs button span{font-variant-numeric:tabular-nums;opacity:.75;margin-left:4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{font:500 13px var(--body);padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}
+.chips button[aria-pressed="true"]{border-color:var(--accent);outline:1px solid var(--accent)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.foot{color:var(--fg2);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="banner" id="banner" hidden></div>
+<div class="eyebrow" id="eyebrow"></div>
+<h1>Which papers used our data, and how do they credit the core?</h1>
+<p class="lede">We took every lab and sample submitter in PPMS (orders from <span class="m-from"></span> to <span class="m-to"></span>), found their papers, and checked whether each one names the core. Then we read every paper that didn't, to see where the work was really done. Of <span id="l-all"></span> papers that might use our data, <span id="l-ask"></span> most likely did without saying so. For the papers that do credit the core, we also checked whether core staff are authors and whether the methods were the core's.</p>
+</header>
+
+<section aria-labelledby="how">
+<h2 id="how">How <span id="h-all"></span> papers came down to <span id="n-ask"></span></h2>
+<ol class="funnel">
+<li class="step"><div class="num"><span id="n-people"></span><small>people searched</small></div><div><h3>Every PI and sample submitter in PPMS</h3><p>Submitters matter because they are often first author. Names were searched in Europe PMC, which covers all of PubMed plus free full text, and in Crossref, for journals PubMed doesn't index and papers too new to be indexed.</p></div></li>
+<li class="step"><div class="num"><span id="n-all"></span><small>papers</small></div><div><h3>Papers that may use the core's data</h3><p>Someone from the lab is an author, the paper came out between the lab's first order and <span class="m-years"></span> years after its last, it isn't a review, and its methods, abstract or title mention <span id="m-terms"></span>.</p></div></li>
+<li class="step"><div class="num"><span id="n-named"></span><small>papers</small></div><div><h3>Name the core</h3><p>They mention <span id="m-names"></span>. Their co-authorship and methods are checked in the section below.</p></div></li>
+<li class="step"><div class="num"><span id="n-read"></span><small>papers read in full</small></div><div><h3>The rest were read, one by one</h3><p>Counted once each, even when a paper turned up under two labs: every paper that didn't name the core, named another facility, had only a free abstract, or was found only through Crossref. For each, the methods, acknowledgments, funding and author contributions were read to decide where the work was done.</p>
+<div class="split" id="split"></div></div></li>
+<li class="step final"><div class="num"><span id="n-ask2"></span><small>papers to raise</small></div><div><h3>Most likely used the core without crediting it</h3><p>The work was done at <span class="m-inst"></span> with the core's kind of instrument, or by a lab member who submitted samples to the core, and no other facility is named. Listed below.</p></div></li>
+</ol>
+<p class="sub" id="libnote"></p>
+</section>
+
+<section aria-labelledby="ask">
+<h2 id="ask">The papers to raise with the lab</h2>
+<div class="note">
+<p><strong>Check these before writing to anyone.</strong> Each call is a judgment from the paper's text, shown in the last column.</p>
+<ul id="asknotes"></ul>
+</div>
+<div class="tbl"><table><thead><tr><th>Published</th><th>Lab</th><th>Paper</th><th>Why we think it used the core</th></tr></thead><tbody id="askrows"></tbody></table></div>
+</section>
+
+<section aria-labelledby="credit">
+<h2 id="credit">Papers that credit the core: co-authors and methods</h2>
+<p class="sub">Of the <span id="c-cr"></span> papers that credit the core, <span id="c-nostaff"></span> have no core staff member as an author, and <span id="c-mnot"></span> have methods that plainly weren't written by the core.</p>
+<div class="note">
+<p><strong>How these were decided</strong></p>
+<ul id="crnotes"></ul>
+</div>
+<div class="chips" id="cchips"></div>
+<div class="tools"><input id="cq" type="search" placeholder="Search lab or title" aria-label="Search credited papers"><span class="count" id="ccount"></span></div>
+<div class="tbl"><table><thead><tr><th>Published</th><th>Lab</th><th>Paper</th><th>Core staff authors</th><th>Methods</th></tr></thead><tbody id="crows"></tbody></table></div>
+</section>
+
+<section aria-labelledby="more">
+<h2 id="more">Supporting lists</h2>
+<div class="tabs" role="group" aria-label="List">
+<button data-tab="review" aria-pressed="true">All papers read <span id="c-review"></span></button>
+<button data-tab="named" aria-pressed="false">Credit the core <span id="c-named"></span></button>
+<button data-tab="follow" aria-pressed="false">Labs with no paper yet <span id="c-follow"></span></button>
+<button data-tab="library" aria-pressed="false">Need the library <span id="c-library"></span></button>
+</div>
+<p class="sub" id="tabnote"></p>
+<div class="chips" id="vchips"></div>
+<div class="tools"><input id="q" type="search" placeholder="Search lab, title or evidence" aria-label="Search this list"><span class="count" id="count"></span></div>
+<div class="tbl"><table><thead id="thead"></thead><tbody id="rows"></tbody></table></div>
+</section>
+
+<p class="foot" id="foot"></p>
+</div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById("data").textContent),M=D.meta;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const list=(a,last="or")=>a.length<2?(a[0]||""):a.slice(0,-1).join(", ")+" "+last+" "+a[a.length-1];
+const quoted=a=>a.map(x=>"“"+x+"”");
+const VL={likely_core:"Likely used the core",credits_core:"Credits the core in other words",other_facility:"Another facility or company",in_house:"Lab's own instrument",no_new_proteomics:"No new data of the core's kind",unclear:"Can't tell from the text"};
+const VC={likely_core:"flag",credits_core:"named",other_facility:"other",in_house:"other",no_new_proteomics:"other",unclear:"cant"};
+const VORD=["likely_core","credits_core","other_facility","in_house","no_new_proteomics","unclear"];
+const NOTES={review:"Every paper that was read, with the verdict and the evidence for it. Filter by verdict.",
+ named:"Every paper that credits the core: it names the core, or reading it showed it credits the core in other words.",
+ follow:`Labs with orders in the last ${M.follow_years} years and no matching paper since their last order. Their data may still be in review. Re-run every few months.`,
+ library:"Papers with no free full text that haven't been read. Open them through the library and read the methods and acknowledgments."};
+const P=D.papers,F=D.follow,L=D.library;
+let tab="review",vsel="all",csel="all",R=[],N=[],ASK=[],C=[];
+const title=p=>p.u?`<a href="${esc(p.u)}" target="_blank" rel="noopener">${esc(p.t)}</a>`:`<span>${esc(p.t)}</span>`;
+const paper=p=>`<td class="d">${esc(p.d)}</td><td>${esc(p.lab)}<small>orders ${esc(p.o)}</small></td><td class="t">${title(p)}<small>${esc(p.j)}${p.pmid?" · PMID "+esc(p.pmid):""}</small></td>`;
+function uniq(arr){const m=new Map();for(const p of arr){if(m.has(p.k)){const q=m.get(p.k);if(!q.lab.includes(p.lab))q.lab+="; "+p.lab;}else m.set(p.k,{...p});}return[...m.values()];}
+const CF={all:["All credited",p=>true],nostaff:["No core staff author",p=>!p.st],mnot:["Methods not the core's",p=>p.m==="not"],both:["Both",p=>!p.st&&p.m==="not"]};
+const ML={not:["Not the core's","flag"],core:["The core's","named"],cant:["Can't tell","other"],"":["Not checked","other"]};
+const txt=(id,v)=>{document.getElementById(id).textContent=v;};
+const all=(cls,v)=>document.querySelectorAll("."+cls).forEach(e=>e.textContent=v);
+function words(){
+  document.title=M.title;
+  if(M.banner){const b=document.getElementById("banner");b.hidden=false;b.textContent=M.banner;}
+  txt("eyebrow",`Internal · ${M.core} · ${M.built}`);
+  all("m-from",M.from||"the first order");all("m-to",M.to||"the last");all("m-years",M.years_after);all("m-inst",M.institution);
+  txt("n-people",M.people.toLocaleString("en-US"));
+  txt("m-terms",list(quoted(M.terms))+(M.also.length?`, together with ${list(quoted(M.also))}`:""));
+  txt("m-names",list(quoted(M.names)));
+  const ask=["Some labs own instruments of their own. Where a call rests only on the instrument and the institution, the lab may have used its own."];
+  if(M.others.length)ask.push(`Papers that name ${list(quoted(M.others))} are counted as that facility's work and left out.`);
+  document.getElementById("asknotes").innerHTML=ask.map(x=>`<li>${esc(x)}</li>`).join("");
+  txt("foot",`Contains lab and person names from PPMS. Keep inside the core. Written by the ucd-core-financials skill (run.py publications) on ${M.built}; the full workbook, publications.xlsx, is in the same folder.`);
+}
+function crnotes(){
+  const n=[];
+  n.push(M.staff.length?`<strong>Core staff author:</strong> ${esc(list(M.staff))} among the authors, with a ${esc(M.institution)} affiliation.`:"<strong>Core staff author:</strong> not checked, because core_staff isn't set in core-config.yaml.");
+  if(M.methods){
+    const full=C.filter(p=>p.md.startsWith("Read:")).length,exc=C.filter(p=>p.md.startsWith("From excerpts only")).length;
+    const nofree=C.filter(p=>p.mt.includes("no free full text")).length,auto=C.filter(p=>p.m&&!p.md.startsWith("Read:")&&!p.md.startsWith("From excerpts only")&&!p.mt.includes("no free full text")).length;
+    const flagged=C.filter(p=>p.m==="not"),fr=flagged.filter(p=>p.md.startsWith("Read:")).length;
+    n.push(`<strong>Methods not the core's:</strong> of the ${C.length} papers here, ${full} were read in full and ${exc} were judged only from excerpts (the methods paragraphs, facility sentences and acknowledgments that could be pulled; their Methods note starts “From excerpts only”). ${auto} were judged automatically from the grant acknowledgments and ${nofree} have no free copy. ${fr} of the ${flagged.length} papers on the “Methods not the core's” list were read in full. A paper is listed when its methods for the core's work are a single line (“sent to the core”, “as described previously”) with no instrument or settings, or describe work done on the lab's own instrument or elsewhere.${M.grants.length?` A missing grant acknowledgment counts only for the ${esc(list(M.grants,"and"))}, and only after the first paper that carries it.`:""}`);
+  }else n.push("<strong>Methods:</strong> not checked yet. Run <code>run.py publications &lt;folder&gt; --methods-check</code> (it needs core_grants in core-config.yaml).");
+  n.push("Generic names such as “Proteomics Core” or “Imaging Facility” also match other universities' cores; papers a reviewer found credit another institution's facility are left out.");
+  document.getElementById("crnotes").innerHTML=n.map(x=>`<li>${x}</li>`).join("");
+}
+function cchips(){
+  const el=document.getElementById("cchips");
+  el.innerHTML=Object.entries(CF).map(([k,[l,f]])=>`<button data-c="${k}" aria-pressed="${k===csel}">${l} · ${C.filter(f).length}</button>`).join("");
+  el.querySelectorAll("button").forEach(b=>b.onclick=()=>{csel=b.dataset.c;cchips();renderC();});
+}
+function renderC(){
+  const q=document.getElementById("cq").value.trim().toLowerCase();
+  const r=C.filter(CF[csel][1]).filter(p=>!q||(p.lab+" "+p.t).toLowerCase().includes(q)).sort((a,b)=>b.d.localeCompare(a.d));
+  document.getElementById("crows").innerHTML=r.map(p=>{const [ml,mc]=ML[p.m]||ML[""];return `<tr>${paper(p)}<td>${p.st?esc(p.st):'<span class="pill cant">None</span>'}</td><td><span class="pill ${mc}">${ml}</span><small>${esc(p.md||p.mt)}</small></td></tr>`;}).join("")||`<tr><td colspan="5" class="empty">Nothing matches.</td></tr>`;
+  txt("ccount",`${r.length} shown`);
+}
+function setup(){
+  R=uniq(P.filter(p=>p.v&&!(p.s==="named"&&p.v==="credits_core")));N=uniq(P.filter(p=>p.s==="named"&&(!p.v||p.v==="credits_core")));
+  C=uniq(P.filter(p=>p.cr));
+  txt("c-cr",C.length);txt("c-nostaff",C.filter(p=>!p.st).length);txt("c-mnot",C.filter(p=>p.m==="not").length);
+  ASK=R.filter(p=>String(p.va).startsWith("Ask")).sort((a,b)=>b.d.localeCompare(a.d));
+  const n=uniq(P).length;
+  for(const [id,v] of [["n-all",n],["l-all",n],["h-all",n],["n-named",N.length],["n-read",R.length],["n-ask",ASK.length],["n-ask2",ASK.length],["l-ask",ASK.length]])txt(id,v);
+  txt("libnote",L.length?`${L.length} papers have no free full text and haven't been read yet. They're in the last tab, for someone with library access.`:"Every paper with a free copy has been read.");
+  document.getElementById("split").innerHTML=R.length?VORD.map(k=>`<span class="pill ${VC[k]}">${R.filter(p=>p.v===k).length} ${VL[k].toLowerCase()}</span>`).join(""):'<span class="pill cant">Not read yet: run --excerpts, then the review step</span>';
+  document.getElementById("askrows").innerHTML=ASK.map(p=>`<tr>${paper(p)}<td><strong>${esc(p.vw)}</strong><small>${esc(p.ve)}</small><small>${esc(p.vc)} confidence</small></td></tr>`).join("")||`<tr><td colspan="4" class="empty">None.</td></tr>`;
+  for(const [k,v] of [["review",R.length],["named",C.length],["follow",F.length],["library",L.length]])txt("c-"+k,v);
+}
+function chips(){
+  const el=document.getElementById("vchips");el.hidden=tab!=="review";
+  el.innerHTML=[["all","All",R.length],...VORD.map(k=>[k,VL[k],R.filter(p=>p.v===k).length])].map(([k,l,n])=>`<button data-v="${k}" aria-pressed="${k===vsel}">${l} · ${n}</button>`).join("");
+  el.querySelectorAll("button").forEach(b=>b.onclick=()=>{vsel=b.dataset.v;chips();render();});
+}
+function render(){
+  const q=document.getElementById("q").value.trim().toLowerCase();
+  const has=s=>!q||s.toLowerCase().includes(q);
+  txt("tabnote",NOTES[tab]);
+  let head,rows,n;
+  if(tab==="review"){
+    const r=R.filter(p=>(vsel==="all"||p.v===vsel)&&has(p.lab+" "+p.t+" "+p.ve+" "+p.vw)).sort((a,b)=>VORD.indexOf(a.v)-VORD.indexOf(b.v)||b.d.localeCompare(a.d));
+    head="<tr><th>Published</th><th>Lab</th><th>Paper</th><th>Verdict</th><th>Where it was done, and why</th></tr>";n=r.length;
+    rows=r.map(p=>`<tr>${paper(p)}<td><span class="pill ${VC[p.v]||"cant"}">${esc(VL[p.v]||p.v)}</span><small>${esc(p.vc)} confidence</small></td><td><strong>${esc(p.vw)}</strong><small>${esc(p.ve)}</small></td></tr>`).join("");
+  }else if(tab==="named"){
+    const r=C.filter(p=>has(p.lab+" "+p.t+" "+p.j)).sort((a,b)=>b.d.localeCompare(a.d));
+    head="<tr><th>Published</th><th>Lab</th><th>Paper</th></tr>";n=r.length;rows=r.map(p=>`<tr>${paper(p)}</tr>`).join("");
+  }else if(tab==="follow"){
+    const r=F.filter(f=>has(f.lab+" "+f.sub+" "+f.svc));
+    head="<tr><th>Last order</th><th>Lab</th><th>Submitters</th><th>Services</th></tr>";n=r.length;
+    rows=r.map(f=>`<tr><td class="d">${esc(f.l)}</td><td>${esc(f.lab)}<small>first order ${esc(f.f)}</small></td><td>${esc(f.sub)}</td><td><small>${esc(f.svc)}</small></td></tr>`).join("");
+  }else{
+    const r=L.filter(x=>has(x.lab+" "+x.t+" "+x.j));
+    head="<tr><th>Published</th><th>Lab</th><th>Paper</th></tr>";n=r.length;
+    rows=r.map(x=>`<tr><td class="d">${esc(x.d)}</td><td>${esc(x.lab)}</td><td class="t">${x.doi?`<a href="https://doi.org/${esc(x.doi)}" target="_blank" rel="noopener">${esc(x.t)}</a>`:`<span>${esc(x.t)}</span>`}<small>${esc(x.j)}${x.pmid?" · PMID "+esc(x.pmid):""}</small></td></tr>`).join("");
+  }
+  document.getElementById("thead").innerHTML=head;
+  document.getElementById("rows").innerHTML=rows||`<tr><td colspan="5" class="empty">Nothing matches.</td></tr>`;
+  txt("count",`${n} shown`);
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));chips();render();});
+document.getElementById("q").oninput=render;
+document.getElementById("cq").oninput=renderC;
+words();setup();crnotes();chips();render();cchips();renderC();
+</script>
+</body>
+</html>

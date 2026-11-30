@@ -125,7 +125,8 @@ def _publications(folder: Path, limit=None, excerpts=False, methods_check=False)
     if not files:
         print("No PPMS Order details report found. It holds the lab and submitter names to search.")
         return 2
-    s = load_config(folder / "core-config.yaml").publications
+    cfg = load_config(folder / "core-config.yaml")
+    s = cfg.publications
     if not s["technique_terms"]:
         print("Add technique_terms under publications: in core-config.yaml first: words a methods section "
               "uses when your service was used (e.g. \"mass spectrometry\", \"confocal\").")
@@ -171,6 +172,14 @@ def _publications(folder: Path, limit=None, excerpts=False, methods_check=False)
         methods = P.classify_methods(list(json.loads(mc_path.read_text()).values()), reviews)
     path = out / "publications.xlsx"
     P.write_workbook(rows, fu, s, path, verdicts=verdicts or None, methods=methods)
+    from . import paper_page
+    import json
+    lib_path = review_dir / "read_in_library.json"
+    page = paper_page.write_page(
+        out / "publications.html", rows, fu, s, cfg.core_name, verdicts=verdicts, methods=methods,
+        library=json.loads(lib_path.read_text()) if lib_path.exists() else None,
+        n_people=len(P.people_from_orders(orders, P.settings(s))),
+        orders_span=(orders["ordered"].min(), orders["ordered"].max()))
     n = {st: sum(r["status"] == st for r in rows) for st in (P.NAMED, P.NOT_NAMED, P.CANT_CHECK, P.OTHER, P.OUTSIDE)}
     checkable = n[P.NAMED] + n[P.NOT_NAMED]
     print(f"\n{len(rows) - n[P.OUTSIDE]} papers may use the core's data:")
@@ -199,7 +208,7 @@ def _publications(folder: Path, limit=None, excerpts=False, methods_check=False)
         flagged = [k for k, v in methods.items() if k in cred and v["methods"] in (P.MC_NOT, P.MC_VAGUE)]
         print(f"  Methods check: {len(flagged)} of {len(cred)} credited papers have methods that are probably "
               "not the core's (sheet \"Methods not the core's\").")
-    print(f"\nWrote {path} (internal: lab names).")
+    print(f"\nWrote {path} and {page.name}, the same results as one web page (internal: lab names).")
     return 0
 
 
