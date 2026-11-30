@@ -10,11 +10,12 @@
    the narrowing funnel, the papers to act on, then the supporting lists in tabs. Data is inlined below. */
 :root{--bg:#f4f6f9;--panel:#ffffff;--fg:#14202e;--fg2:#56637a;--line:#dce2ea;--accent:#022851;--gold:#a87b00;
 --flag:#b3261e;--flagbg:#fbe9e7;--cant:#8a5a00;--cantbg:#fff3d6;--other:#4b5563;--otherbg:#eceff3;--named:#1f7a4f;--namedbg:#e3f3ea;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--sn:#a3acb7;--on-s4:#0b0b0b;--on-sn:#0b0b0b;--grid:#e7e7e7;--axis:#c2c2c2;
 --display:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,-apple-system,sans-serif;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1522;--panel:#122033;--fg:#e7edf5;--fg2:#a3b1c4;--line:#24364d;--accent:#9cc2ff;--gold:#ffbf00;
---flag:#ff8a80;--flagbg:#3a1a19;--cant:#ffcf66;--cantbg:#3a2f0e;--other:#c5ccd6;--otherbg:#243244;--named:#5fd3a0;--namedbg:#143326;color-scheme:dark}}
+--flag:#ff8a80;--flagbg:#3a1a19;--cant:#ffcf66;--cantbg:#3a2f0e;--other:#c5ccd6;--otherbg:#243244;--named:#5fd3a0;--namedbg:#143326;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--sn:#6b7a8c;--on-s4:#0b0b0b;--on-sn:#ffffff;--grid:#24364d;--axis:#3a4d66;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0b1522;--panel:#122033;--fg:#e7edf5;--fg2:#a3b1c4;--line:#24364d;--accent:#9cc2ff;--gold:#ffbf00;
---flag:#ff8a80;--flagbg:#3a1a19;--cant:#ffcf66;--cantbg:#3a2f0e;--other:#c5ccd6;--otherbg:#243244;--named:#5fd3a0;--namedbg:#143326;color-scheme:dark}
+--flag:#ff8a80;--flagbg:#3a1a19;--cant:#ffcf66;--cantbg:#3a2f0e;--other:#c5ccd6;--otherbg:#243244;--named:#5fd3a0;--namedbg:#143326;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--sn:#6b7a8c;--on-s4:#0b0b0b;--on-sn:#ffffff;--grid:#24364d;--axis:#3a4d66;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:14.5px/1.55 var(--body)}
 .wrap{max-width:1120px;margin:0 auto;padding:28px 16px 56px;display:grid;gap:28px}
@@ -62,6 +63,26 @@ td small,.small{display:block;color:var(--fg2);font-size:12.5px;margin-top:2px}
 .chips button[aria-pressed="true"]{border-color:var(--accent);outline:1px solid var(--accent)}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .foot{color:var(--fg2);font-size:13px}
+/* figures: inline SVG drawn from the data below; every figure has a hover readout and a table view */
+.fig.full{grid-column:1/-1}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:8px;min-width:0}
+.fig h3{font:600 15px var(--body)} .fig .cap{margin:0;color:var(--fg2);font-size:13px}
+.chart{width:100%;min-height:28px} .chart svg{display:block;overflow:visible}
+.chart text{font:12px var(--body);fill:var(--fg2)} .chart .tick{font-variant-numeric:tabular-nums}
+.chart .in{font-weight:600;fill:#fff} .chart .in.s4,.chart .in.sn{fill:var(--on-s4)} .chart .in.sn{fill:var(--on-sn)}
+.chart .lbl{font-weight:600;fill:var(--fg)}
+.chart [data-k]{cursor:default;outline:none} .chart [data-k]:hover .mk,.chart [data-k]:focus-visible .mk{filter:brightness(1.12)}
+.chart [data-k]:focus-visible .hit{stroke:var(--gold);stroke-width:2}
+.f1{fill:var(--s1)} .f2{fill:var(--s2)} .f3{fill:var(--s3)} .f4{fill:var(--s4)} .fn{fill:var(--sn)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--fg2)}
+.legend li{display:flex;align-items:center;gap:6px} .legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.legend .k1{background:var(--s1)} .legend .k2{background:var(--s2)} .legend .k3{background:var(--s3)} .legend .k4{background:var(--s4)} .legend .kn{background:var(--sn)}
+.tv summary{cursor:pointer;color:var(--fg2);font-size:12.5px;width:max-content}
+.tv table{min-width:0;margin-top:6px;font-size:12.5px} .tv td,.tv th{padding:4px 10px} .tv td:not(:first-child),.tv th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+#tip{position:fixed;z-index:10;pointer-events:none;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;box-shadow:0 4px 16px rgba(0,0,0,.14);max-width:260px}
+#tip .tt{color:var(--fg2);margin-bottom:4px} #tip .row{display:flex;align-items:center;gap:6px} #tip b{font-variant-numeric:tabular-nums}
+#tip .key{width:12px;height:0;border-top:3px solid;border-radius:2px}
 </style>
 </head>
 <body>
@@ -72,6 +93,15 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 <h1>Which papers used our data, and how do they credit the core?</h1>
 <p class="lede">We took every lab and sample submitter in PPMS (orders from <span class="m-from"></span> to <span class="m-to"></span>), found their papers, and checked whether each one names the core. Then we read every paper that didn't, to see where the work was really done. Of <span id="l-all"></span> papers that might use our data, <span id="l-ask"></span> most likely did without saying so. For the papers that do credit the core, we also checked whether core staff are authors and whether the methods were the core's.</p>
 </header>
+
+<section aria-labelledby="glance" id="glance-sec">
+<h2 id="glance">At a glance</h2>
+<div class="figs">
+<div class="fig full"><h3>Where every paper landed</h3><p class="cap" id="fig-landed-cap">Each paper counted once, even when it turned up under two labs.</p><div class="chart" id="fig-landed"></div><ul class="legend" id="fig-landed-leg"></ul><details class="tv"><summary>Show as a table</summary><div id="fig-landed-tbl"></div></details></div>
+<div class="fig"><h3>Papers by year published</h3><p class="cap" id="fig-years-cap">Papers that credit the core, and papers that most likely used it without saying so.</p><div class="chart" id="fig-years"></div><ul class="legend" id="fig-years-leg"></ul><details class="tv"><summary>Show as a table</summary><div id="fig-years-tbl"></div></details></div>
+<div class="fig"><h3>Labs with no paper yet, by year of their last order</h3><p class="cap" id="fig-follow-cap">Labs whose last order is recent may simply not have published yet.</p><div class="chart" id="fig-follow"></div><ul class="legend" id="fig-follow-leg"></ul><details class="tv"><summary>Show as a table</summary><div id="fig-follow-tbl"></div></details></div>
+</div>
+</section>
 
 <section aria-labelledby="how">
 <h2 id="how">How <span id="h-all"></span> papers came down to <span id="n-ask"></span></h2>
@@ -98,6 +128,11 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 <section aria-labelledby="credit">
 <h2 id="credit">Papers that credit the core: co-authors and methods</h2>
 <p class="sub">Of the <span id="c-cr"></span> papers that credit the core, <span id="c-nostaff"></span> have no core staff member as an author, and <span id="c-mnot"></span> have methods that plainly weren't written by the core.</p>
+<div class="figs">
+<div class="fig full"><h3>Were the methods the core's?</h3><p class="cap" id="fig-methods-cap">Papers that credit the core, by what the methods check found.</p><div class="chart" id="fig-methods"></div><ul class="legend" id="fig-methods-leg"></ul><details class="tv"><summary>Show as a table</summary><div id="fig-methods-tbl"></div></details></div>
+<div class="fig"><h3>Credited papers with a core staff co-author</h3><p class="cap" id="fig-staff-cap">Share of each year's credited papers; hover for the counts.</p><div class="chart" id="fig-staff"></div><ul class="legend" id="fig-staff-leg"></ul><details class="tv"><summary>Show as a table</summary><div id="fig-staff-tbl"></div></details></div>
+<div class="fig"><h3>From a lab's first order to its paper</h3><p class="cap" id="fig-lag-cap">Credited papers, by years between the lab's first order in the PPMS export and publication.</p><div class="chart" id="fig-lag"></div><ul class="legend" id="fig-lag-leg"></ul><details class="tv"><summary>Show as a table</summary><div id="fig-lag-tbl"></div></details></div>
+</div>
 <div class="note">
 <p><strong>How these were decided</strong></p>
 <ul id="crnotes"></ul>
@@ -123,6 +158,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 
 <p class="foot" id="foot"></p>
 </div>
+<div id="tip" hidden role="status"></div>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 const D=JSON.parse(document.getElementById("data").textContent),M=D.meta;
@@ -165,7 +201,7 @@ function crnotes(){
     const full=C.filter(p=>p.md.startsWith("Read:")).length,exc=C.filter(p=>p.md.startsWith("From excerpts only")).length;
     const nofree=C.filter(p=>p.mt.includes("no free full text")).length,auto=C.filter(p=>p.m&&!p.md.startsWith("Read:")&&!p.md.startsWith("From excerpts only")&&!p.mt.includes("no free full text")).length;
     const flagged=C.filter(p=>p.m==="not"),fr=flagged.filter(p=>p.md.startsWith("Read:")).length;
-    n.push(`<strong>Methods not the core's:</strong> of the ${C.length} papers here, ${full} were read in full and ${exc} were judged only from excerpts (the methods paragraphs, facility sentences and acknowledgments that could be pulled; their Methods note starts “From excerpts only”). ${auto} were judged automatically from the grant acknowledgments and ${nofree} have no free copy. ${fr} of the ${flagged.length} papers on the “Methods not the core's” list were read in full. A paper is listed when its methods for the core's work are a single line (“sent to the core”, “as described previously”) with no instrument or settings, or describe work done on the lab's own instrument or elsewhere.${M.grants.length?` A missing grant acknowledgment counts only for the ${esc(list(M.grants,"and"))}, and only after the first paper that carries it.`:""}`);
+    n.push(`<strong>Methods not the core's:</strong> of the ${C.length} papers here, ${full} were read in full and ${exc} were judged only from excerpts (the methods paragraphs, facility sentences and acknowledgments that could be pulled; their Methods note starts “From excerpts only”). ${auto?`${auto} were judged automatically from the grant acknowledgments. `:""}${nofree?`${nofree} have no free copy.`:""} ${fr} of the ${flagged.length} papers on the “Methods not the core's” list were read in full. A paper is listed when its methods for the core's work are a single line (“sent to the core”, “as described previously”) with no instrument or settings, or describe work done on the lab's own instrument or elsewhere.${M.grants.length?` A missing grant acknowledgment counts only for the ${esc(list(M.grants,"and"))}, and only after the first paper that carries it.`:""}`);
   }else n.push("<strong>Methods:</strong> not checked yet. Run <code>run.py publications &lt;folder&gt; --methods-check</code> (it needs core_grants in core-config.yaml).");
   n.push("Generic names such as “Proteomics Core” or “Imaging Facility” also match other universities' cores; papers a reviewer found credit another institution's facility are left out.");
   document.getElementById("crnotes").innerHTML=n.map(x=>`<li>${x}</li>`).join("");
@@ -226,7 +262,120 @@ function render(){
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));chips();render();});
 document.getElementById("q").oninput=render;
 document.getElementById("cq").oninput=renderC;
-words();setup();crnotes();chips();render();cchips();renderC();
+
+// ---------- figures (inline SVG; no library, so the file stays one offline page) ----------
+const NS="http://www.w3.org/2000/svg",TIPS=new WeakMap(),tipEl=document.getElementById("tip");
+const sv=(tag,a,parent)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(parent)parent.append(e);return e;};
+const fmtN=n=>n.toLocaleString("en-US"),pct=(a,b)=>b?Math.round(100*a/b)+"%":"0%";
+const COL={f1:"var(--s1)",f2:"var(--s2)",f3:"var(--s3)",f4:"var(--s4)",fn:"var(--sn)"};
+function showTip(ev,g){
+  const t=TIPS.get(g);if(!t)return;tipEl.replaceChildren();
+  const h=document.createElement("div");h.className="tt";h.textContent=t.title;tipEl.append(h);
+  for(const r of t.rows){const row=document.createElement("div");row.className="row";
+    const k=document.createElement("span");k.className="key";k.style.borderColor=COL[r.c]||"var(--fg2)";
+    const b=document.createElement("b");b.textContent=r.v;const n=document.createElement("span");n.textContent=r.n;
+    row.append(k,b,n);tipEl.append(row);}
+  tipEl.hidden=false;
+  const bb=g.getBoundingClientRect(),x=ev&&ev.clientX!=null&&ev.type!=="focusin"?ev.clientX:bb.left+bb.width/2,y=ev&&ev.clientY!=null&&ev.type!=="focusin"?ev.clientY:bb.top;
+  tipEl.style.left=Math.max(8,Math.min(x+14,innerWidth-tipEl.offsetWidth-8))+"px";
+  tipEl.style.top=(y-tipEl.offsetHeight-12<8?y+16:y-tipEl.offsetHeight-12)+"px";
+}
+function wire(svg){
+  svg.addEventListener("pointermove",e=>{const g=e.target.closest("[data-k]");g?showTip(e,g):tipEl.hidden=true;});
+  svg.addEventListener("pointerleave",()=>tipEl.hidden=true);
+  svg.addEventListener("focusin",e=>{const g=e.target.closest("[data-k]");if(g)showTip(e,g);});
+  svg.addEventListener("focusout",()=>tipEl.hidden=true);
+}
+function mark(parent,tip){const g=sv("g",{"data-k":"1",tabindex:"0",role:"img","aria-label":tip.title+": "+tip.rows.map(r=>r.v+" "+r.n).join(", ")},parent);TIPS.set(g,tip);return g;}
+function legend(id,items){document.getElementById(id+"-leg").innerHTML=items.map(([c,n])=>`<li><i class="k${c.slice(1)}"></i>${esc(n)}</li>`).join("");}
+function table(id,head,rows){document.getElementById(id+"-tbl").innerHTML=`<table><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;}
+let MEAS;const tw=(t,w=600)=>{MEAS=MEAS||document.createElement("canvas").getContext("2d");MEAS.font=`${w} 12px Inter, system-ui, sans-serif`;return MEAS.measureText(t).width;};
+function niceStep(max){const raw=max/4,p=10**Math.floor(Math.log10(raw)),m=raw/p;return (m<=1?1:m<=2?2:m<=5?5:10)*p;}
+const topRound=(x,y,w,h,r)=>{r=Math.min(r,h,w/2);return `M${x},${y+h}V${y+r}A${r},${r} 0 0 1 ${x+r},${y}H${x+w-r}A${r},${r} 0 0 1 ${x+w},${y+r}V${y+h}Z`;};
+
+// One whole split into parts: tall segmented bar, share printed inside when it fits.
+function segbar(id,parts,unit){
+  const el=document.getElementById(id),W=Math.max(el.clientWidth,200),H=28,gap=2;
+  const live=parts.filter(p=>p.v>0),tot=parts.reduce((a,p)=>a+p.v,0);el.replaceChildren();
+  const svg=sv("svg",{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:"group","aria-label":id},el);wire(svg);
+  let x=0;const avail=W-gap*Math.max(0,live.length-1);
+  for(const p of live){const w=p.v/tot*avail,g=mark(svg,{title:p.n,rows:[{c:p.c,v:`${fmtN(p.v)} ${unit}`,n:`${pct(p.v,tot)} of ${fmtN(tot)}`}]});
+    sv("rect",{x,y:0,width:w,height:H,rx:4,class:"mk "+p.c},g);
+    const lab=pct(p.v,tot);if(tw(lab)+16<=w){const t=sv("text",{x:x+8,y:18.5,class:"in "+({f4:"s4",fn:"sn"}[p.c]||"")},g);t.textContent=lab;}
+    x+=w+gap;}
+  legend(id,parts.filter(p=>p.v>0).map(p=>[p.c,p.n]));
+  table(id,["",unit[0].toUpperCase()+unit.slice(1),"Share"],parts.map(p=>[p.n,fmtN(p.v),pct(p.v,tot)]));
+}
+// Columns over categories; several series stack bottom-up with a 2px surface gap.
+function columns(id,cats,series,{unit="papers",note=""}={}){
+  const el=document.getElementById(id),W=Math.max(el.clientWidth,240),H=210,ml=36,mr=6,mt=12,mb=24,iw=W-ml-mr,ih=H-mt-mb;
+  el.replaceChildren();if(!cats.length){el.innerHTML='<p class="cap">Nothing to show yet.</p>';return;}
+  const tot=cats.map((_,i)=>series.reduce((a,s)=>a+s.vals[i],0)),step=niceStep(Math.max(4,...tot)),max=Math.ceil(Math.max(1,...tot)/step)*step;
+  const svg=sv("svg",{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:"group"},el);wire(svg);
+  for(let v=0;v<=max;v+=step){const y=mt+ih-v/max*ih;sv("line",{x1:ml,x2:W-mr,y1:y,y2:y,stroke:v?"var(--grid)":"var(--axis)","stroke-width":1},svg);
+    const t=sv("text",{x:ml-6,y:y+4,"text-anchor":"end",class:"tick"},svg);t.textContent=fmtN(v);}
+  const band=iw/cats.length,bw=Math.min(24,band*0.62),every=Math.ceil(34/band);
+  cats.forEach((c,i)=>{const cx=ml+band*i+band/2;
+    const g=mark(svg,{title:c+(note&&i===cats.length-1?" "+note:""),rows:series.map(s=>({c:s.c,v:fmtN(s.vals[i]),n:s.n}))});
+    sv("rect",{x:ml+band*i,y:mt,width:band,height:ih,fill:"transparent",class:"hit"},g);
+    let y0=mt+ih;const nz=series.map((s,k)=>s.vals[i]>0?k:-1).filter(k=>k>=0),last=nz[nz.length-1];
+    series.forEach((s,k)=>{const v=s.vals[i];if(!v)return;let h=v/max*ih;const below=y0<mt+ih;if(below)h=Math.max(0,h-2);
+      const y=(below?y0-2:y0)-h;sv("path",{d:k===last?topRound(cx-bw/2,y,bw,h,4):`M${cx-bw/2},${y}h${bw}v${h}h${-bw}Z`,class:"mk "+s.c},g);y0=y;});
+    if(i%every===0||i===cats.length-1){const t=sv("text",{x:cx,y:H-6,"text-anchor":"middle",class:"tick"},svg);t.textContent=c;}
+    if(i===cats.length-1&&tot[i]){const t=sv("text",{x:cx,y:y0-6,"text-anchor":"middle",class:"lbl"},svg);t.textContent=fmtN(tot[i]);}
+  });
+  if(series.length>1)legend(id,series.map(s=>[s.c,s.n]));
+  table(id,["",...series.map(s=>s.n),...(series.length>1?["Total"]:[])],cats.map((c,i)=>[c,...series.map(s=>fmtN(s.vals[i])),...(series.length>1?[fmtN(tot[i])]:[])]));
+}
+// A share over the years: 2px line, 8px dots with a surface ring, the last value labelled.
+function shareLine(id,cats,hit,n,label){
+  const el=document.getElementById(id),W=Math.max(el.clientWidth,240),H=210,ml=40,mr=40,mt=14,mb=24,iw=W-ml-mr,ih=H-mt-mb;
+  el.replaceChildren();if(!cats.length){el.innerHTML='<p class="cap">Nothing to show yet.</p>';return;}
+  const svg=sv("svg",{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:"group"},el);wire(svg);
+  for(const v of [0,25,50,75,100]){const y=mt+ih-v/100*ih;sv("line",{x1:ml,x2:W-mr,y1:y,y2:y,stroke:v?"var(--grid)":"var(--axis)","stroke-width":1},svg);
+    const t=sv("text",{x:ml-6,y:y+4,"text-anchor":"end",class:"tick"},svg);t.textContent=v+"%";}
+  const band=iw/cats.length,X=i=>ml+band*i+band/2,share=cats.map((_,i)=>n[i]?100*hit[i]/n[i]:null),Y=v=>mt+ih-v/100*ih;
+  const pts=share.map((v,i)=>v==null?null:[X(i),Y(v)]).filter(Boolean);
+  sv("path",{d:pts.map((p,i)=>(i?"L":"M")+p[0]+","+p[1]).join(""),fill:"none",stroke:"var(--s1)","stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"},svg);
+  const cross=sv("line",{y1:mt,y2:mt+ih,stroke:"var(--axis)","stroke-width":1,visibility:"hidden"},svg),every=Math.ceil(34/band);
+  cats.forEach((c,i)=>{const g=mark(svg,{title:c,rows:[{c:"f1",v:share[i]==null?"-":Math.round(share[i])+"%",n:`${hit[i]} of ${n[i]} ${label}`}]});
+    sv("rect",{x:ml+band*i,y:mt,width:band,height:ih,fill:"transparent",class:"hit"},g);
+    g.addEventListener("pointerenter",()=>{cross.setAttribute("x1",X(i));cross.setAttribute("x2",X(i));cross.setAttribute("visibility","visible");});
+    g.addEventListener("pointerleave",()=>cross.setAttribute("visibility","hidden"));
+    if(share[i]!=null)sv("circle",{cx:X(i),cy:Y(share[i]),r:4,class:"mk f1",stroke:"var(--panel)","stroke-width":2},g);
+    if(i%every===0||i===cats.length-1){const t=sv("text",{x:X(i),y:H-6,"text-anchor":"middle",class:"tick"},svg);t.textContent=c;}});
+  const li=share.length-1-[...share].reverse().findIndex(v=>v!=null);
+  if(li<share.length){const t=sv("text",{x:X(li)+9,y:Y(share[li])+4,class:"lbl"},svg);t.textContent=Math.round(share[li])+"%";}
+  table(id,["","Credited papers","With a staff co-author","Share"],cats.map((c,i)=>[c,fmtN(n[i]),fmtN(hit[i]),share[i]==null?"-":Math.round(share[i])+"%"]));
+}
+const yr=d=>String(d||"").slice(0,4);
+function span(vals){const ys=vals.filter(Boolean).map(Number);if(!ys.length)return[];const out=[];for(let y=Math.min(...ys);y<=Math.max(...ys);y++)out.push(String(y));return out;}
+function figures(){
+  const U=uniq(P),builtYear=String(M.built).slice(-4),partial=`(${builtYear} so far)`;
+  const cls=p=>p.cr?0:p.v==="likely_core"?1:(p.v==="other_facility"||p.v==="in_house")?2:p.v==="no_new_proteomics"?3:4;
+  const names=["Credits the core","Most likely ours, not credited","Done elsewhere","No new data of the core's kind","Not settled: unread or unclear"];
+  const k=[0,0,0,0,0];U.forEach(p=>k[cls(p)]++);
+  segbar("fig-landed",names.map((n,i)=>({n,v:k[i],c:["f1","f2","f3","f4","fn"][i]})),"papers");
+  document.getElementById("fig-landed-cap").textContent=`Each of the ${fmtN(U.length)} papers counted once, even when it turned up under two labs. ${pct(k[0],U.length)} credit the core; ${pct(k[1],U.length)} most likely used it without saying so.`;
+  const ys=span(U.map(p=>yr(p.d)));
+  columns("fig-years",ys,[{n:"Credits the core",c:"f1",vals:ys.map(y=>U.filter(p=>yr(p.d)===y&&cls(p)===0).length)},
+                          {n:"Most likely ours, not credited",c:"f2",vals:ys.map(y=>U.filter(p=>yr(p.d)===y&&cls(p)===1).length)}],{note:partial});
+  const fy=span(F.map(f=>yr(f.l)));
+  columns("fig-follow",fy,[{n:"Labs",c:"f1",vals:fy.map(y=>F.filter(f=>yr(f.l)===y).length)}],{note:partial});
+  if(M.methods){const mm=[C.filter(p=>p.m==="core").length,C.filter(p=>p.m==="not").length,C.filter(p=>p.m!=="core"&&p.m!=="not").length];
+    segbar("fig-methods",[{n:"The core's methods",v:mm[0],c:"f1"},{n:"Not the core's",v:mm[1],c:"f2"},{n:"Can't tell or no free copy",v:mm[2],c:"fn"}],"papers");}
+  else document.getElementById("fig-methods").closest(".fig").hidden=true;
+  const cy=span(C.map(p=>yr(p.d)));
+  if(M.staff.length)shareLine("fig-staff",cy,cy.map(y=>C.filter(p=>yr(p.d)===y&&p.st).length),cy.map(y=>C.filter(p=>yr(p.d)===y).length),"credited papers");
+  else document.getElementById("fig-staff").closest(".fig").hidden=true;
+  const lag=C.map(p=>{const f=String(p.o).slice(0,10),d=String(p.d).slice(0,10);return f&&d?(new Date(d)-new Date(f))/3.15576e10:null;}).filter(v=>v!=null&&!isNaN(v));
+  const bins=["Under 1","1–2","2–3","3–4","4–5","5 or more"],bi=v=>Math.min(5,Math.max(0,Math.floor(v)));
+  columns("fig-lag",bins,[{n:"Credited papers",c:"f1",vals:bins.map((_,i)=>lag.filter(v=>bi(v)===i).length)}]);
+  if(lag.length){const s=[...lag].sort((a,b)=>a-b),med=s[Math.floor(s.length/2)];
+    document.getElementById("fig-lag-cap").textContent=`Credited papers, by years between the lab's first order in the PPMS export and publication. Half appear within ${med.toFixed(1)} years.`;}
+}
+let RZ;addEventListener("resize",()=>{clearTimeout(RZ);RZ=setTimeout(figures,150);});
+words();setup();crnotes();figures();chips();render();cchips();renderC();
 </script>
 </body>
 </html>

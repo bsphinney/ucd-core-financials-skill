@@ -88,3 +88,11 @@ def test_markup_or_missing_values_in_the_data_cannot_break_the_page(tmp_path):
     data = json.loads(blob)
     assert data["papers"][0]["t"] == "Odd <!--<script> title" and data["papers"][0]["j"] == ""
     assert data["meta"]["from"] == ""
+
+
+def test_page_has_summary_figures_each_with_a_table_view(tmp_path):
+    path = PP.write_page(tmp_path / "p.html", [_row("1", P.NAMED)], FU, S, "X Core")
+    html = path.read_text()
+    for fig in ("fig-landed", "fig-years", "fig-follow", "fig-methods", "fig-staff", "fig-lag"):
+        assert f'id="{fig}"' in html, fig
+    assert html.count('class="tv"') == 6
