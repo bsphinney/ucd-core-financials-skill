@@ -51,6 +51,58 @@ python run.py combine   a/out/benchmark.csv b/out/benchmark.csv --out comparison
 Which reports to pull, and the email to send department finance staff if you'd rather
 not pull them yourself: [reference/pulling-reports.md](reference/pulling-reports.md).
 
+Keep each core's folder somewhere durable and backed up, outside this repository. It
+holds your exports, your settings and, after a publications check, hours of paper reviews.
+A temporary folder can be wiped by a restart.
+
+## Publications check
+
+Finds papers by your customers (a lab's PI, or a submitter from the lab) published while
+they used the core, and checks whether each one credits the core. Best run by asking
+Claude ("check which of our customers' papers credit the core"), because the later steps
+have Claude read papers. The steps:
+
+1. **Settings.** Fill in `publications:` in `core-config.yaml`
+   ([reference/config.md](reference/config.md)):
+   - `core_names`: every name the core has gone by, plus staff surnames people thank;
+   - `technique_terms`: words a methods section uses when your service was used;
+   - `other_facilities`: similar facilities, so papers that used them aren't flagged;
+   - optionally, `core_staff` (staff surnames) and `core_grants` (each grant-funded
+     instrument and the exact words of its acknowledgment).
+2. **Search.** `python run.py publications my_core/` searches Europe PMC (all of PubMed
+   plus open-access full text) and Crossref. The first run takes 15–30 minutes, and
+   searches are cached. Add `--limit 20` for a quick test on the 20 most recent labs.
+3. **Read the flagged papers.** `python run.py publications my_core/ --excerpts` fetches
+   the free full text of each paper that doesn't name the core and pulls out the passages
+   that say where the work was done. Claude reviews them
+   ([reference/paper-review.md](reference/paper-review.md)), and a plain re-run puts the
+   verdicts into the workbook. Reviews are kept, so later runs only read new papers.
+4. **Check the credited papers** (needs `core_grants`):
+   `python run.py publications my_core/ --methods-check` reads every paper that credits the
+   core and asks whether its mass spec methods look like the core's own write-up. Claude
+   reviews these too ([SKILL.md](SKILL.md), step 9).
+
+The result is `out/internal/publications.xlsx`. Its sheets:
+
+| Sheet | What's in it |
+|---|---|
+| Names the core | Papers that credit the core, for annual and RCCI reports |
+| Core not named | Full text checked; none of the core's names found |
+| Ask the lab | After review: papers that most likely used the core without crediting it |
+| Names another facility | The work was done elsewhere |
+| Can't check | Only the abstract is free, so someone must read the paper |
+| Not in PubMed | Papers only Crossref has |
+| Credited, no staff author | Papers that credit the core with no staff member among the authors |
+| Methods not the core's | Credited papers whose mass spec methods plainly weren't written by the core |
+| Follow up | Labs with recent orders and no paper yet |
+
+Every call is a judgment from the paper's text. Read a paper's methods yourself before
+writing to a lab, and say "core not named" rather than "didn't acknowledge": the lab may
+have used another facility. Generic names such as "Proteomics Core" also match other
+universities' cores, which is why the review step matters. Papers with no free full text
+are listed for reading through the library. Publisher sites block automated reading, and
+the tool never tries to get past their bot checks.
+
 ## Worked example
 
 `sample_data/example_core/` is a fictional "Example Imaging Core". Every number and name
@@ -68,7 +120,8 @@ python run.py build sample_data/example_core
 
 - Everything runs locally on files you export. The one exception is `run.py publications`,
   which sends PI and submitter names to Europe PMC's public search and PI names to Crossref's.
-  `build` never does.
+  `--excerpts` and `--methods-check` then download papers' free full text by PMID or DOI.
+  `build` never goes online.
 - `out/share/` and `benchmark.csv` contain percentages, ratios, counts and days only:
   no dollar amounts, no lab, PI or person names.
 - `dashboard.html`, `out/internal/` (including `publications.xlsx`), `usership.xlsx` and `facts.json` contain dollar
