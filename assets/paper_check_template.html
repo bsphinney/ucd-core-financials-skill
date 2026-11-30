@@ -74,7 +74,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .chart .lbl{font-weight:600;fill:var(--fg)}
 .chart [data-k]{cursor:default;outline:none} .chart [data-k]:hover .mk,.chart [data-k]:focus-visible .mk{filter:brightness(1.12)}
 .chart [data-k]:focus-visible .hit{stroke:var(--gold);stroke-width:2}
-.f1{fill:var(--s1)} .f2{fill:var(--s2)} .f3{fill:var(--s3)} .f4{fill:var(--s4)} .fn{fill:var(--sn)}
+.f1{fill:var(--s1)} .chart .part{opacity:.45} .f2{fill:var(--s2)} .f3{fill:var(--s3)} .f4{fill:var(--s4)} .fn{fill:var(--sn)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--fg2)}
 .legend li{display:flex;align-items:center;gap:6px} .legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
 .legend .k1{background:var(--s1)} .legend .k2{background:var(--s2)} .legend .k3{background:var(--s3)} .legend .k4{background:var(--s4)} .legend .kn{background:var(--sn)}
@@ -307,7 +307,7 @@ function segbar(id,parts,unit){
   table(id,["",unit[0].toUpperCase()+unit.slice(1),"Share"],parts.map(p=>[p.n,fmtN(p.v),pct(p.v,tot)]));
 }
 // Columns over categories; several series stack bottom-up with a 2px surface gap.
-function columns(id,cats,series,{unit="papers",note=""}={}){
+function columns(id,cats,series,{unit="papers",note="",partialLast=false}={}){
   const el=document.getElementById(id),W=Math.max(el.clientWidth,240),H=210,ml=36,mr=6,mt=12,mb=24,iw=W-ml-mr,ih=H-mt-mb;
   el.replaceChildren();if(!cats.length){el.innerHTML='<p class="cap">Nothing to show yet.</p>';return;}
   const tot=cats.map((_,i)=>series.reduce((a,s)=>a+s.vals[i],0)),step=niceStep(Math.max(4,...tot)),max=Math.ceil(Math.max(1,...tot)/step)*step;
@@ -320,8 +320,8 @@ function columns(id,cats,series,{unit="papers",note=""}={}){
     sv("rect",{x:ml+band*i,y:mt,width:band,height:ih,fill:"transparent",class:"hit"},g);
     let y0=mt+ih;const nz=series.map((s,k)=>s.vals[i]>0?k:-1).filter(k=>k>=0),last=nz[nz.length-1];
     series.forEach((s,k)=>{const v=s.vals[i];if(!v)return;let h=v/max*ih;const below=y0<mt+ih;if(below)h=Math.max(0,h-2);
-      const y=(below?y0-2:y0)-h;sv("path",{d:k===last?topRound(cx-bw/2,y,bw,h,4):`M${cx-bw/2},${y}h${bw}v${h}h${-bw}Z`,class:"mk "+s.c},g);y0=y;});
-    if(i%every===0||i===cats.length-1){const t=sv("text",{x:cx,y:H-6,"text-anchor":"middle",class:"tick"},svg);t.textContent=c;}
+      const y=(below?y0-2:y0)-h;sv("path",{d:k===last?topRound(cx-bw/2,y,bw,h,4):`M${cx-bw/2},${y}h${bw}v${h}h${-bw}Z`,class:"mk "+s.c+(partialLast&&i===cats.length-1?" part":"")},g);y0=y;});
+    if(i%every===0||i===cats.length-1){const t=sv("text",{x:cx,y:H-6,"text-anchor":"middle",class:"tick"},svg);t.textContent=c+(partialLast&&i===cats.length-1?"*":"");}
     if(i===cats.length-1&&tot[i]){const t=sv("text",{x:cx,y:y0-6,"text-anchor":"middle",class:"lbl"},svg);t.textContent=fmtN(tot[i]);}
   });
   if(series.length>1)legend(id,series.map(s=>[s.c,s.n]));
@@ -359,20 +359,25 @@ function figures(){
   document.getElementById("fig-landed-cap").textContent=`Each of the ${fmtN(U.length)} papers counted once, even when it turned up under two labs. ${pct(k[0],U.length)} credit the core; ${pct(k[1],U.length)} most likely used it without saying so.`;
   const ys=span(U.map(p=>yr(p.d)));
   columns("fig-years",ys,[{n:"Credits the core",c:"f1",vals:ys.map(y=>U.filter(p=>yr(p.d)===y&&cls(p)===0).length)},
-                          {n:"Most likely ours, not credited",c:"f2",vals:ys.map(y=>U.filter(p=>yr(p.d)===y&&cls(p)===1).length)}],{note:partial});
+                          {n:"Most likely ours, not credited",c:"f2",vals:ys.map(y=>U.filter(p=>yr(p.d)===y&&cls(p)===1).length)}],{note:partial,partialLast:ys[ys.length-1]===builtYear});
+  document.getElementById("fig-years-cap").textContent=`Papers that credit the core, and papers that most likely used it without saying so. A paper counts only once its lab has ordered, and the PPMS export starts in ${M.from||"its first month"}, so the early years cover fewer labs: read the trend from the middle years, not the first.${ys[ys.length-1]===builtYear?` *${builtYear} is only part of a year.`:""}`;
   const fy=span(F.map(f=>yr(f.l)));
-  columns("fig-follow",fy,[{n:"Labs",c:"f1",vals:fy.map(y=>F.filter(f=>yr(f.l)===y).length)}],{note:partial});
+  columns("fig-follow",fy,[{n:"Labs",c:"f1",vals:fy.map(y=>F.filter(f=>yr(f.l)===y).length)}],{note:partial,partialLast:fy[fy.length-1]===builtYear});
+  document.getElementById("fig-follow-cap").textContent="Labs whose last order is recent may simply not have published yet."+(fy[fy.length-1]===builtYear?` *${builtYear} is only part of a year.`:"");
   if(M.methods){const mm=[C.filter(p=>p.m==="core").length,C.filter(p=>p.m==="not").length,C.filter(p=>p.m!=="core"&&p.m!=="not").length];
     segbar("fig-methods",[{n:"The core's methods",v:mm[0],c:"f1"},{n:"Not the core's",v:mm[1],c:"f2"},{n:"Can't tell or no free copy",v:mm[2],c:"fn"}],"papers");}
   else document.getElementById("fig-methods").closest(".fig").hidden=true;
   const cy=span(C.map(p=>yr(p.d)));
   if(M.staff.length)shareLine("fig-staff",cy,cy.map(y=>C.filter(p=>yr(p.d)===y&&p.st).length),cy.map(y=>C.filter(p=>yr(p.d)===y).length),"credited papers");
   else document.getElementById("fig-staff").closest(".fig").hidden=true;
-  const lag=C.map(p=>{const f=String(p.o).slice(0,10),d=String(p.d).slice(0,10);return f&&d?(new Date(d)-new Date(f))/3.15576e10:null;}).filter(v=>v!=null&&!isNaN(v));
+  const start=M.from_date?new Date(M.from_date):null,YR=3.15576e10;
+  const lag=C.map(p=>{const f=String(p.o).slice(0,10),d=String(p.d).slice(0,10);if(!f||!d)return null;const fd=new Date(f);
+    if(start&&fd-start<YR)return null;return (new Date(d)-fd)/YR;}).filter(v=>v!=null&&!isNaN(v));
   const bins=["Under 1","1–2","2–3","3–4","4–5","5 or more"],bi=v=>Math.min(5,Math.max(0,Math.floor(v)));
   columns("fig-lag",bins,[{n:"Credited papers",c:"f1",vals:bins.map((_,i)=>lag.filter(v=>bi(v)===i).length)}]);
   if(lag.length){const s=[...lag].sort((a,b)=>a-b),med=s[Math.floor(s.length/2)];
-    document.getElementById("fig-lag-cap").textContent=`Credited papers, by years between the lab's first order in the PPMS export and publication. Half appear within ${med.toFixed(1)} years.`;}
+    document.getElementById("fig-lag-cap").textContent=`Credited papers from labs that first ordered at least a year after the PPMS export starts (${lag.length} papers), so their first order is probably real. Half appeared within ${med.toFixed(1)} years. Labs that started recently haven't had time for long waits, so treat this as the short end.`;}
+  else document.getElementById("fig-lag-cap").textContent="No credited papers yet from labs that first ordered a year or more after the PPMS export starts.";
 }
 let RZ;addEventListener("resize",()=>{clearTimeout(RZ);RZ=setTimeout(figures,150);});
 words();setup();crnotes();figures();chips();render();cchips();renderC();

@@ -80,6 +80,7 @@ def write_page(path, rows: list[dict], fu: pd.DataFrame, s: dict, core_name: str
     data["meta"] = {
         "core": core_name, "title": f"{core_name} paper check", "built": f"{built.day} {built:%b %Y}",
         "people": int(n_people), "from": _month(orders_span[0]), "to": _month(orders_span[1]),
+        "from_date": _day(orders_span[0]), "built_date": built.isoformat(),
         "names": list(s["core_names"]), "staff": list(s["core_staff"]), "others": list(s["other_facilities"]),
         "terms": list(s["technique_terms"]), "also": list(s.get("technique_also") or []),
         "grants": [g["instrument"] for g in s["core_grants"]], "institution": s["institution"],

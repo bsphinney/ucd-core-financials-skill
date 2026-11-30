@@ -96,3 +96,11 @@ def test_page_has_summary_figures_each_with_a_table_view(tmp_path):
     for fig in ("fig-landed", "fig-years", "fig-follow", "fig-methods", "fig-staff", "fig-lag"):
         assert f'id="{fig}"' in html, fig
     assert html.count('class="tv"') == 6
+
+
+def test_meta_carries_the_export_start_date_for_the_charts(tmp_path):
+    path = PP.write_page(tmp_path / "p.html", [_row("1", P.NAMED)], FU, S, "X Core",
+                         orders_span=(pd.Timestamp("2020-07-01"), pd.Timestamp("2026-04-30")))
+    blob = re.search(r'<script id="data" type="application/json">(.*?)</script>', path.read_text(), re.S).group(1)
+    meta = json.loads(blob)["meta"]
+    assert meta["from_date"] == "2020-07-01" and meta["built_date"]
