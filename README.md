@@ -37,7 +37,11 @@ installed on first run.
 ## Use
 
 Ask Claude something like *"Help me build financial reports for our core"* and it will
-walk you through it. Or run the steps yourself:
+walk you through it. Give it your core's website address first: Claude reads the site for
+the core's names, staff, services, instruments and acknowledgment wording, shows you what it
+found, and then asks only what the site doesn't say (such as which funds are the core's).
+
+Or run the steps yourself:
 
 ```bash
 python run.py init      my_core/   # writes core-config.yaml
@@ -62,7 +66,8 @@ they used the core, and checks whether each one credits the core. Best run by as
 Claude ("check which of our customers' papers credit the core"), because the later steps
 have Claude read papers. The steps:
 
-1. **Settings.** Fill in `publications:` in `core-config.yaml`
+1. **Settings.** Claude proposes these from your core's website and you confirm them, or
+   fill in `publications:` in `core-config.yaml` yourself
    ([reference/config.md](reference/config.md)):
    - `core_names`: every name the core has gone by, plus staff surnames people thank;
    - `technique_terms`: words a methods section uses when your service was used;
