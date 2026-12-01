@@ -11,6 +11,9 @@ and how, then turns those exports into:
 - **RCCI usership tables** (Tables 1 and 2) as an Excel workbook;
 - a **publications check**: customers' papers that may use the core's data, which ones
   name the core, and labs to follow up with;
+- an **`AGENTS.md` file and tidy data tables** (every ledger line and order line), so you can
+  point an AI agent at the output folder and ask questions such as "what are our biggest
+  expenses and how do they change by year?" or "what share of our costs are fixed?";
 - an **unbilled-order check**, a **year-end forecast**, a **one-page summary** built only
   from checked numbers, and a **benchmark file** for comparing cores.
 
@@ -190,7 +193,7 @@ python run.py build sample_data/example_core
   `build` never goes online.
 - `out/share/` and `benchmark.csv` contain percentages, ratios, counts and days only:
   no dollar amounts, no lab, PI or person names.
-- `dashboard.html`, `out/internal/` (including `publications.xlsx` and `publications.html`), `usership.xlsx` and `facts.json` contain dollar
+- `dashboard.html`, `out/internal/` (including `publications.xlsx` and `publications.html`), `usership.xlsx`, `facts.json` and `AGENTS.md` contain dollar
   amounts and lab names. Keep them inside the core and its finance staff.
 - The staff edition removes individual salary and benefit accounts.
 - GLIDE cardholder and traveller names are never read.

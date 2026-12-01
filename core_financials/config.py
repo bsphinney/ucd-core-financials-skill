@@ -31,6 +31,7 @@ class Config:
     coa: dict = field(default_factory=dict)
     publications: dict = field(default_factory=dict)
     paid_staff: int | None = None
+    fixed_costs: dict | None = None  # {"groups": [...], "accounts": [...]}; None = personnel groups
 
 
 def load_coa(overrides: dict | None = None) -> dict:
@@ -61,6 +62,12 @@ def _pub_settings(raw, name):
     return settings(raw, name)
 
 
+def _fixed(raw):
+    if not isinstance(raw, dict):
+        return None
+    return {k: [str(x).strip() for x in raw.get(k) or []] for k in ("groups", "accounts")}
+
+
 def load_config(path) -> Config:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     funds = {}
@@ -86,6 +93,7 @@ def load_config(path) -> Config:
         assessment_note=raw.get("assessment_note"),
         coa=load_coa(raw.get("coa_overrides")),
         paid_staff=int(raw["paid_staff"]) if raw.get("paid_staff") is not None else None,
+        fixed_costs=_fixed(raw.get("fixed_costs")),
         publications=_pub_settings(raw.get("publications"), name),
     )
 
@@ -112,6 +120,10 @@ brand: {{primary: "#022851", accent: "#FFBF00"}}
 rcci_window: {{start: "{win_start}", end: "{win_end}"}}
 
 # Optional: your own wording for the campus assessment panel (default is neutral)
+# Which expenses count as fixed (for "what share of our costs are fixed?"). Expense groups, plus single
+# accounts by number or name. null = the personnel groups only.
+fixed_costs: null
+
 assessment_note: null
 
 # Optional: override campus-wide defaults from reference/ucd-chart-of-accounts.yaml

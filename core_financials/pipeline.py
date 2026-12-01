@@ -98,6 +98,9 @@ def run_build(folder, out=None) -> dict:
                                   "individual pay"})
     for staff, name in editions:
         outputs.append(write_dashboard(build_dashboard_data(fin, use, ag, checks, cfg, staff), cfg, out / name))
+    from .agent_file import write_agent_files
+    outputs += write_agent_files(out, cfg, gl, orders, aff, fin,
+                                 build_dashboard_data(fin, use, ag, checks, cfg, False), skipped)
     figs = render_figures(fin, use, cfg, out, aggie=ag)
     outputs += [p for paths in figs.values() for p in paths]
     if use:

@@ -13,6 +13,7 @@
 | `paid_staff` | Paid staff headcount. With 2 or fewer, no staff edition is built, because its yearly personnel totals would reveal individual pay | `null` (unknown: edition built, with a warning) |
 | `brand` | Dashboard colours | `{primary: "#022851", accent: "#FFBF00"}` |
 | `rcci_window` | Date window (Date Ordered) for RCCI Tables 1 and 2 | `{start: "2024-07-01", end: "2025-06-30"}` |
+| `fixed_costs` | Which expenses count as fixed: expense `groups`, plus single `accounts` by number or name. Sets the `fixed` column agents use for "percent fixed" | `null` (the personnel groups) |
 | `assessment_note` | Your own sentence for the assessment panel; `null` keeps the neutral default | `null` |
 | `coa_overrides` | Override any key of `reference/ucd-chart-of-accounts.yaml` | `{}` |
 

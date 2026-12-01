@@ -122,7 +122,7 @@ Everything goes to `<folder>/out/`:
 | `benchmark.csv` | no | other cores (see step 8) |
 | `internal/*.png, *.svg` | yes | director |
 | `usership.xlsx` (RCCI Tables 1 and 2) | yes | RCCI submission |
-| `checks.md`, `reports-needed.md`, `facts.json` | yes | you and the director |
+| `checks.md`, `reports-needed.md`, `facts.json`, `AGENTS.md`, `internal/data/` | yes | you and the director; `AGENTS.md` tells an agent how to answer questions from the data tables |
 
 Figure catalog and what each one answers: [figures](reference/figures.md).
 
