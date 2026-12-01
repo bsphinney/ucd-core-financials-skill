@@ -13,6 +13,10 @@ Scripts live next to this file. Run them as `python <skill-dir>/run.py <command>
 where `<folder>` is one folder holding the core's exports. Missing Python packages are
 installed on first run.
 
+**Updating this skill:** if `<skill-dir>` is a git clone, run `git -C <skill-dir> pull --ff-only`,
+say in plain words what changed (`git log --oneline`), and say to start a new session. A zip
+install updates from https://github.com/bsphinney/ucd-core-financials-skill/releases/latest
+
 ## Workflow
 
 Work through these steps in order. Keep the user in the loop at the points marked **Ask**.

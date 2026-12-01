@@ -20,19 +20,43 @@ Built by the UC Davis Proteomics Core (Brett Phinney).
 
 ## Install
 
-**Claude Code**
+You don't need to know any code. Claude installs the skill for you.
+
+1. **Get Claude Code.** The easiest way is the Claude desktop app for Mac or Windows:
+   [claude.com/download](https://claude.com/download). Open it, sign in, and click the
+   **Code** tab. ([Getting started with the desktop app](https://code.claude.com/docs/en/desktop-quickstart).)
+   A paid Claude plan is needed.
+2. **Paste this into Claude Code** and press Enter:
+
+   > Install the Claude skill from https://github.com/bsphinney/ucd-core-financials-skill.
+   > Download it into the folder `.claude/skills/ucd-core-financials` in my home folder,
+   > installing git first if this computer doesn't have it. Then check that Python 3.10 or
+   > newer is installed and install the packages in its requirements.txt. Explain each
+   > step in plain words, and tell me when it's ready to use.
+
+   Claude asks before it runs each command; click **Allow** when it does.
+3. **Start a new session** (in the desktop app, start a new Code session; in a terminal,
+   quit and type `claude` again). Then ask: *"Help me build financial reports for our core."*
+
+**To update later,** tell Claude Code: *"Update the ucd-core-financials skill."*
+
+<details><summary>If you prefer the terminal</summary>
 
 ```bash
-git clone https://github.com/bsphinney/ucd-core-financials-skill ~/ucd-core-financials-skill
-ln -s ~/ucd-core-financials-skill ~/.claude/skills/ucd-core-financials
+git clone https://github.com/bsphinney/ucd-core-financials-skill ~/.claude/skills/ucd-core-financials
+pip install -r ~/.claude/skills/ucd-core-financials/requirements.txt
 ```
 
-**claude.ai or Claude Desktop:** download `ucd-core-financials.zip` from the
-[latest release](https://github.com/bsphinney/ucd-core-financials-skill/releases/latest)
-and upload it under Settings → Capabilities → Skills.
+Update with `git -C ~/.claude/skills/ucd-core-financials pull`. Needs Python 3.10+ with
+pandas, openpyxl, xlrd, matplotlib and PyYAML; missing packages are also installed on
+first run.
 
-Python 3.10+ with pandas, openpyxl, xlrd, matplotlib and PyYAML. Missing packages are
-installed on first run.
+</details>
+
+**claude.ai instead of Claude Code:** download `ucd-core-financials.zip` from the
+[latest release](https://github.com/bsphinney/ucd-core-financials-skill/releases/latest)
+and upload it under Settings → Capabilities → Skills. Claude Code is the better fit: it
+works on the files on your own computer, and your exports stay there.
 
 ## Use
 

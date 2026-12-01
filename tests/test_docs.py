@@ -52,3 +52,17 @@ def test_readme_credit_and_install():
     r = (SKILL_ROOT / "README.md").read_text()
     assert "Built by the UC Davis Proteomics Core (Brett Phinney)." in r
     assert "~/.claude/skills/ucd-core-financials" in r and "ucd-core-financials.zip" in r
+
+
+def test_install_is_one_paste_into_claude_code():
+    r = (SKILL_ROOT / "README.md").read_text()
+    assert "Paste this into Claude Code" in r
+    assert "> Install the Claude skill from https://github.com/bsphinney/ucd-core-financials-skill." in r
+    assert "claude.com/download" in r
+    assert 'Update the ucd-core-financials skill' in r
+
+
+def test_skill_knows_how_to_update_itself():
+    _, text = _front()
+    assert "git -C <skill-dir> pull --ff-only" in text
+    assert "releases/latest" in text
