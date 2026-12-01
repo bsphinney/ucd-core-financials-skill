@@ -7,8 +7,12 @@ Campus-wide defaults (account codes, groups, rate) are in
 ## Reading the ledger
 
 - Rows are kept only for the funds listed in `core-config.yaml`.
-- Identical rows pulled in two overlapping files are counted once. Genuinely repeated
-  lines inside one file (two identical charges on one day) are both kept.
+- Where two pulls of the same export cover the same dates, only the more recently pulled one
+  is used for those dates (its "Date:" line, else the file's modified time), and only for the
+  fund and account pairs it contains, so a narrow re-pull can't hide the rest of the ledger.
+  Two pulls can split one journal into different rows, so matching rows alone would count the
+  overlap twice. `inventory` lists overlapping pulls and flags a newer one that looks filtered.
+  Genuinely repeated lines inside one file (two identical charges on one day) are both kept.
 - When both GL exports are present, the **standard export is the ledger**. It carries
   one summary row per journal, while the wide "GL and Subledger Detail" export splits
   the same journal into invoice lines. Mixing them would double-count. Wide rows only

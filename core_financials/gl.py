@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 from .fiscal import fiscal_year
-from .io_util import norm_code, read_table
+from .io_util import norm_code, pulled_at, read_table
 
 PAGE_SIG = {"Fund", "Account", "Journal Accounting Date", "Actuals"}
 WIDE_SIG = {"Fund", "Account", "JE Accounting Date", "Accounted Net"}
@@ -50,12 +50,40 @@ def read_gl_file(path) -> pd.DataFrame | None:
     return None
 
 
+def _newest_pull_wins(frames: list) -> list:
+    """Where two exports of the same layout cover the same dates, keep only the more recently
+    pulled one there. Two pulls can split the same journals into different rows (one summary row
+    per receivables journal in one, each invoice in the other), so matching rows alone would count
+    the overlap twice. A newer pull replaces only the fund and account pairs it contains, so a
+    narrow re-pull (one fund, one account) can't hide the rest of the ledger."""
+    frames = sorted(frames, key=lambda f: (f.attrs["pulled"], f["source_file"].iat[0]))
+    kept = []
+    for i, f in enumerate(frames):
+        for newer in frames[i + 1:]:
+            if newer["layout"].iat[0] != f["layout"].iat[0] or newer.empty:
+                continue
+            lo, hi = newer["date"].min(), newer["date"].max()
+            pairs = set(zip(newer["fund"], newer["account"]))
+            covered = pd.Series([p in pairs for p in zip(f["fund"], f["account"])], index=f.index, dtype=bool)
+            f = f[~(f["date"].between(lo, hi) & covered)]
+        kept.append(f)
+    return kept
+
+
 def _read_all(paths, cfg) -> pd.DataFrame:
-    frames = [f for f in (read_gl_file(p) for p in paths) if f is not None]
+    frames = []
+    for p in paths:
+        f = read_gl_file(p)
+        if f is None:
+            continue
+        f = f[f["date"].notna()]
+        if f.empty:
+            continue
+        f.attrs["pulled"] = pulled_at(p)
+        frames.append(f)
     if not frames:
         return pd.DataFrame(columns=COLUMNS)
-    gl = pd.concat(frames, ignore_index=True)
-    gl = gl[gl["date"].notna()]
+    gl = pd.concat(_newest_pull_wins(frames), ignore_index=True)
     if cfg.funds:
         gl = gl[gl["fund"].isin(set(cfg.funds))]
     # The same rows pulled in two files are counted once, but genuinely repeated lines inside one

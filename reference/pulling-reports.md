@@ -29,16 +29,35 @@ to today, exported to Excel. The export the skill reads has columns including `F
 **Filters:** Financial Department `{DEPT}`; leave Account blank (all accounts); Fund blank
 or `{FUNDS}`.
 
-**Range:** start on 1 July so the first fiscal year is complete. Re-pull the whole range
-each time rather than appending; the skill counts a row once even if two files overlap.
+**Range:** start on 1 July so the first fiscal year is complete (Aggie Enterprise starts at
+Jan-24). Re-pull the whole range each time rather than appending. If two pulls in the folder
+cover the same dates, the skill uses the more recently pulled one for those dates (only for
+the funds and accounts it contains) and `inventory` says so: two pulls can split the same
+journals into different rows, so counting both would double the overlap. Keep filtered
+one-fund or one-account pulls out of the core's folder.
 
 **Common problems**
 - *Header not on the first row.* Fine; the skill finds it.
 - *Fund or account codes shown as numbers* (e.g. `12100.0`). Fine; codes are read as text.
 - *A month missing.* `inventory` lists missing months in `reports-needed.md`.
 
-Our notes do not include an exact click-path for this export. Department finance staff
-pull it routinely; the request wording at the end of this page works.
+**Click-path** (checked December 2026; anyone with Aggie Enterprise report access):
+1. Log in at aggieenterprise.ucdavis.edu → System Logins → Finance Log In → **UC Davis SSO**.
+2. Home page → **Tools** tab → **Reports and Analytics**.
+3. Search **Transaction Listing** and open **UCD Transaction Listing Report**
+   (`/shared/Custom/UCD/Reports/General Ledger/BIP/Reports`). It opens in a new tab.
+4. **From Period:** open the list, choose *Search…*, type the first period (e.g. `Jan-24`),
+   select it, OK. Leave **To Period** as *Latest Open Period*.
+5. **Financial Department:** open the list, *Search…*, type `{DEPT}`, select it, move it to
+   *Selected*, OK. Leave every other filter at *All* and Posting Status at *Posted*.
+6. Click the Excel icon above the report → **Excel (\*.xlsx)**. A few years of a core's ledger
+   takes several minutes ("Processing…") before the download starts; let it run.
+
+The download is named `UCD Transaction Listing Report_TMPL.xlsx`. Rename it with the dates it
+covers. With Claude in Chrome, Claude can do steps 2–6 once you have logged in yourself.
+
+If you don't have report access, department finance staff pull it routinely; the request
+wording at the end of this page works.
 
 ## 2. UCD Transaction Listing Report – GL and Subledger Detail (wide export)
 

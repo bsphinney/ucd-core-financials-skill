@@ -87,3 +87,20 @@ def read_table(path, signature: set[str], sheet: str | None = None) -> pd.DataFr
         df = pd.read_excel(path, sheet_name=sh, header=row, dtype=object, engine=engine)
     df.columns = [str(c).strip() for c in df.columns]
     return df.dropna(how="all")
+
+
+def pulled_at(path) -> pd.Timestamp:
+    """When an export was run: the 'Date: …' line Aggie Enterprise writes above the header,
+    else the file's modified time (a download's time is when it was pulled)."""
+    path = Path(path)
+    try:
+        sheet = "csv" if path.suffix.lower() == ".csv" else _sheets(path)[0]
+        for row in _head_rows(path, sheet, 15):
+            for cell in row:
+                if cell.startswith("Date:"):
+                    when = pd.to_datetime(cell[5:].strip(), errors="coerce")
+                    if pd.notna(when):
+                        return pd.Timestamp(when)
+    except Exception:
+        pass
+    return pd.Timestamp(path.stat().st_mtime, unit="s")

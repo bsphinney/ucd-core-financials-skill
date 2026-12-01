@@ -1,3 +1,5 @@
+import pandas as pd
+
 from conftest import PAGE_COLS, WIDE_COLS, page_row, wide_row, write_sheet
 from core_financials.gl import classify, load_gl, load_subledger
 from core_financials.io_util import norm_code
@@ -86,3 +88,66 @@ def test_identical_lines_within_one_file_are_kept(tmp_path, cfg):
     b = write_sheet(tmp_path / "b.xlsx", PAGE_COLS, [row, row])
     assert load_gl([a], cfg)["amount"].sum() == 93.32
     assert load_gl([a, b], cfg)["amount"].sum() == 93.32
+
+
+def _aged(path, when):
+    import os
+    t = pd.Timestamp(when).timestamp()
+    os.utime(path, (t, t))
+    return path
+
+
+def test_newer_pull_replaces_older_one_that_splits_journals_differently(tmp_path, cfg):
+    """Real exports: an older pull had one summary row per receivables journal, a newer pull of the
+    same months lists each invoice. Same money, different rows, so row-level de-duplication misses it."""
+    old = _aged(write_sheet(tmp_path / "old.xlsx", PAGE_COLS,
+                            [page_row("12100", "129002", "2024-04-03", 100.0, jname="Sales Invoices"),
+                             page_row("12100", "522400", "2024-05-02", 30.0, jname="J2")]), "2026-07-21")
+    new = _aged(write_sheet(tmp_path / "new.xlsx", PAGE_COLS,
+                            [page_row("12100", "129002", "2024-04-03", 60.0, jname="Sales Invoices"),
+                             page_row("12100", "129002", "2024-04-03", 40.0, jname="Sales Invoices"),
+                             page_row("12100", "522400", "2024-05-02", 30.0, jname="J2"),
+                             page_row("12100", "522400", "2024-11-05", 7.0, jname="J3")]), "2026-12-01")
+    gl = load_gl([old, new], cfg)
+    assert gl["amount"].sum() == 137.0
+    assert set(gl["source_file"]) == {"new.xlsx"}
+    assert load_gl([new, old], cfg)["amount"].sum() == 137.0  # order of files doesn't matter
+
+
+def test_older_pull_kept_outside_the_newer_pulls_dates(tmp_path, cfg):
+    old = _aged(write_sheet(tmp_path / "old.xlsx", PAGE_COLS,
+                            [page_row("12100", "522400", "2024-01-10", 5.0, jname="JA"),
+                             page_row("12100", "522400", "2024-03-10", 9.0, jname="JB")]), "2026-01-01")
+    new = _aged(write_sheet(tmp_path / "new.xlsx", PAGE_COLS,
+                            [page_row("12100", "522400", "2024-03-01", 9.0, jname="JB"),
+                             page_row("12100", "522400", "2024-04-10", 2.0, jname="JC")]), "2026-06-01")
+    assert load_gl([old, new], cfg)["amount"].sum() == 16.0
+
+
+def test_report_date_line_beats_file_time(tmp_path, cfg):
+    """Aggie Enterprise writes 'Date: <when it ran>' above the header; a copied file's time can be newer."""
+    ran = [["UCD Transaction Listing Report"], [], ["Date: 2026-12-01 10:42:06 AM"], [], ["Parameters"]]
+    fresh = _aged(write_sheet(tmp_path / "fresh.xlsx", PAGE_COLS,
+                              [page_row("12100", "522400", "2024-02-02", 11.0, jname="JF")], preamble=ran),
+                  "2026-12-01")
+    stale = _aged(write_sheet(tmp_path / "stale.xlsx", PAGE_COLS,
+                              [page_row("12100", "522400", "2024-02-02", 99.0, jname="JS")],
+                              preamble=[["UCD Transaction Listing Report"], [], ["Date: 2026-07-21 09:00:00 AM"]]),
+                  "2026-12-02")
+    assert load_gl([fresh, stale], cfg)["amount"].sum() == 11.0
+
+
+def test_narrow_repull_replaces_only_the_funds_and_accounts_it_has(tmp_path, cfg):
+    """A quick re-pull of one fund (or one account) for one month must not hide everything else."""
+    full = _aged(write_sheet(tmp_path / "full.xlsx", PAGE_COLS,
+                             [page_row("12100", "522400", "2025-03-04", 10.0, jname="JA"),
+                              page_row("12100", "410000", "2025-03-05", -50.0, jname="JB"),
+                              page_row("16200", "522400", "2025-03-06", 4.0, jname="JC"),
+                              page_row("12100", "522400", "2025-04-02", 1.0, jname="JD")]), "2026-01-01")
+    narrow = _aged(write_sheet(tmp_path / "narrow.xlsx", PAGE_COLS,
+                               [page_row("12100", "522400", "2025-03-04", 6.0, jname="JA"),
+                                page_row("12100", "522400", "2025-03-04", 4.0, jname="JA"),
+                                page_row("12100", "522400", "2025-03-31", 0.0, jname="JZ")]), "2026-06-01")
+    gl = load_gl([full, narrow], cfg)
+    assert round(gl["amount"].sum(), 2) == -35.0
+    assert len(gl[(gl["account"] == "522400") & (gl["fund"] == "12100") & (gl["date"].dt.month == 3)]) == 3

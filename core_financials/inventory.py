@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import aggie, gl as glmod, ppms
-from .io_util import locate
+from .io_util import locate, pulled_at
 
 KINDS = {
     "gl_page": (glmod.PAGE_SIG, None),
@@ -87,6 +87,45 @@ def _label(ym: str) -> str:
     return pd.Period(ym, "M").strftime("%b-%Y")
 
 
+def _missing_in_newer(old_path, new_path, lo, hi) -> str:
+    """Funds, then accounts, that the older pull has in the shared dates and the newer one lacks."""
+    a, b = glmod.read_gl_file(old_path), glmod.read_gl_file(new_path)
+    if a is None or b is None:
+        return ""
+    a = a[a["date"].between(pd.Timestamp(lo), pd.Timestamp(hi) + pd.Timedelta(days=1))]
+    b = b[b["date"].between(pd.Timestamp(lo), pd.Timestamp(hi) + pd.Timedelta(days=1))]
+    funds = sorted(set(a["fund"]) - set(b["fund"]) - {""})
+    if funds:
+        return "fund " + ", ".join(funds[:5]) + (" and others" if len(funds) > 5 else "")
+    accounts = sorted(set(a["account"]) - set(b["account"]) - {""})
+    if accounts:
+        return f"{len(accounts)} account(s) such as " + ", ".join(accounts[:3])
+    return ""
+
+
+def _gl_overlap_notes(inv) -> list:
+    """Two GL pulls covering the same dates: say which one the build uses there."""
+    gls = sorted((r for r in inv if r["kind"] in ("gl_page", "gl_wide") and r["start"]),
+                 key=lambda r: (pulled_at(r["path"]), r["file"]))
+    notes = []
+    for i, old in enumerate(gls):
+        for new in gls[i + 1:]:
+            if new["kind"] != old["kind"]:
+                continue
+            lo, hi = max(old["start"], new["start"]), min(old["end"], new["end"])
+            if lo <= hi:
+                notes.append(f"- {old['file']} and {new['file']} overlap from {lo} to {hi}. The build uses "
+                             f"the more recently pulled one, {new['file']}, for those dates (only for the "
+                             f"funds and accounts it contains). If that's not the one you want, move the "
+                             f"other out of this folder.")
+                missing = _missing_in_newer(old["path"], new["path"], lo, hi)
+                if missing:
+                    notes.append(f"  - {new['file']} looks filtered: in those dates it has no lines for "
+                                 f"{missing}, which {old['file']} has. Those lines are still counted from "
+                                 f"{old['file']}, but re-pull with every fund and account to be sure.")
+    return (["## GL pulls that overlap", ""] + notes + [""]) if notes else []
+
+
 def reports_needed_md(inv, cfg) -> str:
     kinds = {r["kind"] for r in inv if r["kind"]}
     dept = cfg.financial_department or "<your Financial Department code>"
@@ -98,6 +137,7 @@ def reports_needed_md(inv, cfg) -> str:
         cover = f"{r['start']} → {r['end']}" if r["start"] else "—"
         lines.append(f"| {r['file']} | {name} | {cover} | {r['rows']} |")
     lines.append("")
+    lines += _gl_overlap_notes(inv)
     todo = []
     has_gl = bool(kinds & {"gl_page", "gl_wide"})
     if not has_gl:
