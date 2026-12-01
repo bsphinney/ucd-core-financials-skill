@@ -76,6 +76,12 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .chart [data-k]:focus-visible .hit{stroke:var(--gold);stroke-width:2}
 .f1{fill:var(--s1)} .chart .part{opacity:.45} .f2{fill:var(--s2)} .f3{fill:var(--s3)} .f4{fill:var(--s4)} .fn{fill:var(--sn)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--fg2)}
+.defs{border-top:1px solid var(--line);padding-top:10px} .defs h4{margin:0 0 6px;font:600 13px var(--body)}
+.defs dl{margin:0;display:grid;grid-template-columns:minmax(150px,max-content) 1fr;gap:6px 16px;font-size:13px}
+.defs dt{display:flex;align-items:baseline;gap:6px;font-weight:600} .defs dd{margin:0;color:var(--fg2)}
+.defs dt i{width:10px;height:10px;border-radius:2px;display:inline-block;flex:none}
+.defs .k1{background:var(--s1)} .defs .k2{background:var(--s2)} .defs .k3{background:var(--s3)} .defs .k4{background:var(--s4)} .defs .kn{background:var(--sn)}
+@media(max-width:640px){.defs dl{grid-template-columns:1fr;gap:2px} .defs dd{margin:0 0 8px 16px}}
 .legend li{display:flex;align-items:center;gap:6px} .legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
 .legend .k1{background:var(--s1)} .legend .k2{background:var(--s2)} .legend .k3{background:var(--s3)} .legend .k4{background:var(--s4)} .legend .kn{background:var(--sn)}
 .tv summary{cursor:pointer;color:var(--fg2);font-size:12.5px;width:max-content}
@@ -97,7 +103,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 <section aria-labelledby="glance" id="glance-sec">
 <h2 id="glance">At a glance</h2>
 <div class="figs">
-<div class="fig full"><h3>Where every paper landed</h3><p class="cap" id="fig-landed-cap">Each paper counted once, even when it turned up under two labs.</p><div class="chart" id="fig-landed"></div><ul class="legend" id="fig-landed-leg"></ul><details class="tv"><summary>Show as a table</summary><div id="fig-landed-tbl"></div></details></div>
+<div class="fig full"><h3>Where every paper landed</h3><p class="cap" id="fig-landed-cap">Each paper counted once, even when it turned up under two labs.</p><div class="chart" id="fig-landed"></div><ul class="legend" id="fig-landed-leg"></ul><div class="defs"><h4>What each group means</h4><dl id="fig-landed-defs"></dl></div><details class="tv"><summary>Show as a table</summary><div id="fig-landed-tbl"></div></details></div>
 <div class="fig"><h3>Papers by year published</h3><p class="cap" id="fig-years-cap">Papers that credit the core, and papers that most likely used it without saying so.</p><div class="chart" id="fig-years"></div><ul class="legend" id="fig-years-leg"></ul><details class="tv"><summary>Show as a table</summary><div id="fig-years-tbl"></div></details></div>
 <div class="fig"><h3>Labs with no paper yet, by year of their last order</h3><p class="cap" id="fig-follow-cap">Labs whose last order is recent may simply not have published yet.</p><div class="chart" id="fig-follow"></div><ul class="legend" id="fig-follow-leg"></ul><details class="tv"><summary>Show as a table</summary><div id="fig-follow-tbl"></div></details></div>
 </div>
@@ -353,7 +359,13 @@ function span(vals){const ys=vals.filter(Boolean).map(Number);if(!ys.length)retu
 function figures(){
   const U=uniq(P),builtYear=String(M.built).slice(-4),partial=`(${builtYear} so far)`;
   const cls=p=>p.cr?0:p.v==="likely_core"?1:(p.v==="other_facility"||p.v==="in_house")?2:p.v==="no_new_proteomics"?3:4;
-  const names=["Credits the core","Most likely ours, not credited","Done elsewhere","No new data of the core's kind","Not settled: unread or unclear"];
+  const groups=[["Credits the core","The paper's text names the core, by one of its names or by thanking a staff member."],
+    ["Most likely ours, not credited","The full text doesn't name the core. On reading it, the methods describe work of the kind the core does for this lab, and no other facility or in-house instrument is named. A judgment from the text: check before writing to the lab."],
+    ["Done elsewhere","The paper says the work was done at another facility or on the lab's own instruments."],
+    ["No new data of the core's kind","On reading, the paper reports no new data of the kind the core produces: a review, a reanalysis of published data, or a different technique."],
+    ["Not settled: unread or unclear","Not placed in a group above: there is no free full text to check, the paper hasn't been reviewed yet, or the text doesn't say where the work was done."]];
+  const names=groups.map(g=>g[0]),kc=["k1","k2","k3","k4","kn"];
+  document.getElementById("fig-landed-defs").innerHTML=groups.map((g,i)=>`<dt><i class="${kc[i]}"></i>${esc(g[0])}</dt><dd>${esc(g[1])}</dd>`).join("");
   const k=[0,0,0,0,0];U.forEach(p=>k[cls(p)]++);
   segbar("fig-landed",names.map((n,i)=>({n,v:k[i],c:["f1","f2","f3","f4","fn"][i]})),"papers");
   document.getElementById("fig-landed-cap").textContent=`Each of the ${fmtN(U.length)} papers counted once, even when it turned up under two labs. ${pct(k[0],U.length)} credit the core; ${pct(k[1],U.length)} most likely used it without saying so.`;

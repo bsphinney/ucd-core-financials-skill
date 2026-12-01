@@ -104,3 +104,12 @@ def test_meta_carries_the_export_start_date_for_the_charts(tmp_path):
     blob = re.search(r'<script id="data" type="application/json">(.*?)</script>', path.read_text(), re.S).group(1)
     meta = json.loads(blob)["meta"]
     assert meta["from_date"] == "2020-07-01" and meta["built_date"]
+
+
+def test_the_five_groups_in_the_summary_bar_are_defined_on_the_page():
+    html = PP.TEMPLATE.read_text(encoding="utf-8")
+    assert 'id="fig-landed-defs"' in html
+    for name in ("Credits the core", "Most likely ours, not credited", "Done elsewhere",
+                 "No new data of the core's kind", "Not settled: unread or unclear"):
+        assert html.count(f'["{name}","') == 1                    # one name and its meaning, used for both
+    assert "What each group means" in html

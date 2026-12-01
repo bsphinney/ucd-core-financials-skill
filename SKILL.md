@@ -120,7 +120,7 @@ Everything goes to `<folder>/out/`:
 | `dashboard_STAFF.html` | dollars, no personnel detail | core staff |
 | `share/*.png, *.svg` | no | other cores, Cores Connect, campus |
 | `benchmark.csv` | no | other cores (see step 8) |
-| `internal/*.png, *.svg` | yes | director |
+| `internal/*.png, *.svg`; `internal/submissions.xlsx` (with a CoreOmics export: submissions with no PPMS order, leads not proof; cost and revenue per sample) | yes | director |
 | `usership.xlsx` (RCCI Tables 1 and 2) | yes | RCCI submission |
 | `checks.md`, `reports-needed.md`, `facts.json`, `AGENTS.md`, `internal/data/` | yes | you and the director; `AGENTS.md` tells an agent how to answer questions from the data tables |
 

@@ -157,6 +157,21 @@ want to reconcile the two.
 
 ---
 
+## 8. CoreOmics submissions export (optional)
+
+For cores that take sample submissions through CoreOmics (ucdavis.coreomics.com).
+
+**Unlocks:** the submissions check, `out/internal/submissions.xlsx`: each submission lined up with a
+PPMS order, and the ones with no order behind them.
+
+**Where:** log in at ucdavis.coreomics.com (Login → *Sign in with single sign on* → *UC Davis*). Pick
+your core, then Core → **Submissions**. Tick **Show completed**. At the bottom of the list, click
+**Export as** → **CSV**. Put the file in the core's folder.
+
+**Matching:** CoreOmics and PPMS share no ID. The build ties each PI to a PPMS lab by name and writes
+`lab_matches.csv` next to `core-config.yaml`. Fix any wrong or missing `ppms_group`, set `confirmed`
+to `Y`, and build again; confirmed rows are never changed.
+
 ## Request to department finance staff
 
 > Hi {finance contact},

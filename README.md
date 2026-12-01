@@ -14,6 +14,8 @@ and how, then turns those exports into:
 - an **`AGENTS.md` file and tidy data tables** (every ledger line and order line), so you can
   point an AI agent at the output folder and ask questions such as "what are our biggest
   expenses and how do they change by year?" or "what share of our costs are fixed?";
+- a **submissions check** for cores that use CoreOmics: each sample submission lined up with a
+  PPMS order, the ones with no order behind them, and cost and revenue per sample by fiscal year;
 - an **unbilled-order check**, a **year-end forecast**, a **one-page summary** built only
   from checked numbers, and a **benchmark file** for comparing cores.
 

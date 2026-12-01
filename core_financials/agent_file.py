@@ -101,6 +101,43 @@ PPMS prices are what was charged; the ledger is what was booked. They differ in 
 expect a fiscal year's PPMS revenue to equal its ledger revenue.
 """
 
+SUBMISSIONS = """
+## Submissions: `internal/data/submissions.csv`
+
+One row per CoreOmics sample submission, {n:,} from {start} to {end}. CoreOmics and PPMS share no ID, so
+each submission was tied to a PPMS lab by the PI's name (`ppms_group`, with `match_confidence` high,
+medium, low or none) and to one of that lab's orders placed from {before} days before to {after} days
+after it (`order`, `order_date`, `days_to_order`, `order_price` = that order's total). An order is
+given to one submission only, the closest in time.
+
+- `finding` is "{found}", "{shared}" (the only nearby orders were already given to the lab's other
+  submissions), "{no_order}", "{no_lab}" or "{unsure}" (the lab in `ppms_group` is a weak guess the
+  director hasn't confirmed, so no order was looked for).
+- "{no_order}" and "{shared}" are leads to check, never proof of unbilled work: the order may be late
+  or under another lab, one order can cover several submissions, or the samples may never have
+  arrived. Say that whenever you report them.
+- `samples` is the number of samples submitted; `s10` is the submitter's answer to "NIH S10 user?".
+- To join to orders, use `order` (the PPMS order number) or `ppms_group` (= `group` in orders.csv).
+- The director corrects lab matches in `lab_matches.csv`, one folder up, next to core-config.yaml.
+  If a match looks wrong, say so and point there; don't re-match labs yourself.
+"""
+
+PER_SAMPLE = """
+## Cost and revenue per sample: `internal/data/per_sample.csv`
+
+One row per fiscal year that is complete in both the ledger and CoreOmics. Use this file for any "per
+sample" question; don't recompute it another way.
+
+- `samples` and `submissions` are counted by submission date; `revenue` is PPMS revenue by order date
+  from every service except those with no CoreOmics submission ({other}), which are in `other_revenue`.
+- `expenses` is every ledger expense line. The ledger doesn't split expenses by service, so
+  submitted-sample work is given `cost_share` of them ({share}): `sample_expenses`.
+- `revenue_per_sample` = `revenue` ÷ `samples`; `cost_per_sample` = `sample_expenses` ÷ `samples`.
+- These are yearly averages resting on that cost split. Say so, and give the `cost_share` used, whenever
+  you report them. A sample here is one submitted sample, whatever was done to it.
+"""
+
+
 
 def fixed_definition(cfg) -> dict:
     """The expense groups and single accounts (number or name) that count as fixed costs."""
@@ -138,12 +175,12 @@ def _orders(orders: pd.DataFrame, aff: dict | None) -> pd.DataFrame:
     return o.drop(columns=["group_key"])
 
 
-def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list) -> list:
+def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list, subs=None, per=None) -> list:
     """Write internal/data/*.csv, internal/data/dashboard.json and AGENTS.md; return their paths."""
     out = Path(out)
     data = out / "internal" / "data"
     data.mkdir(parents=True, exist_ok=True)
-    for old in ("ledger.csv", "orders.csv"):  # a table from an earlier build must not outlive its export
+    for old in ("ledger.csv", "orders.csv", "submissions.csv", "per_sample.csv"):  # a table from an earlier build must not outlive its export
         (data / old).unlink(missing_ok=True)
     paths, rows, ledger_md, orders_md, ends = [], "", "", "", []
     (data / "dashboard.json").write_text(json.dumps(dash, indent=1, default=str), encoding="utf-8")
@@ -168,6 +205,27 @@ def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list)
         orders_md = ORDERS.format(n_orders=len(orders), o_start=f"{orders['ordered'].min():%Y-%m-%d}",
                                   o_end=f"{orders['ordered'].max():%Y-%m-%d}")
         ends.append(f"{orders['ordered'].max():%Y-%m-%d} for orders")
+    subs_md = ""
+    if subs is not None and len(subs):
+        from .coreomics import AFTER, BEFORE, FOUND, NO_LAB, NO_ORDER, SHARED, UNSURE
+        t = subs.copy()
+        for c in ("submitted", "order_date"):
+            t[c] = t[c].dt.strftime("%Y-%m-%d")
+        t.to_csv(data / "submissions.csv", index=False, encoding="utf-8")
+        paths.append(data / "submissions.csv")
+        rows += ("| Sample submissions (CoreOmics): samples, S10 users, which have a PPMS order "
+                 "| `internal/data/submissions.csv` |\n")
+        subs_md = SUBMISSIONS.format(n=len(subs), start=t["submitted"].min(), end=t["submitted"].max(),
+                                     before=BEFORE, after=AFTER, found=FOUND, shared=SHARED, no_order=NO_ORDER, no_lab=NO_LAB, unsure=UNSURE)
+    if per is not None and len(per):
+        per.round(4).to_csv(data / "per_sample.csv", index=False, encoding="utf-8")
+        paths.append(data / "per_sample.csv")
+        rows += "| Cost and revenue per sample, by fiscal year | `internal/data/per_sample.csv` |\n"
+        sub = cfg.submissions
+        subs_md += PER_SAMPLE.format(
+            other=", ".join(sub["other_services"]) or "none set, so every service counts",
+            share=(f"set to {sub['cost_share']:.0%} in core-config.yaml" if sub["cost_share"] is not None
+                   else "its share of PPMS revenue that year"))
     complete = ", ".join(f"FY{f}" for f in (fin or {}).get("complete_fys", [])) or "none yet"
     skip = ""
     if skipped:
@@ -175,6 +233,6 @@ def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list)
             f"{s['section']} ({s['reason']})" for s in skipped) + "."
     text = GUIDE.format(core=cfg.core_name, built=date.today().isoformat(), skipped=skip, table_rows=rows,
                         complete=complete, ends=" and ".join(ends) or "unknown", ledger=ledger_md,
-                        orders=orders_md)
+                        orders=orders_md + subs_md)
     (out / "AGENTS.md").write_text(text, encoding="utf-8")
     return paths + [out / "AGENTS.md"]

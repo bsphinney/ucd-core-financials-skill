@@ -87,6 +87,19 @@ def run_build(folder, out=None) -> dict:
     else:
         skipped.append({"section": "usership, RCCI tables, unbilled check", "reason": "no PPMS Order details"})
 
+    subs = per = None
+    if by_kind.get("coreomics") and orders is not None and len(orders):
+        from . import coreomics
+        loaded = coreomics.load_submissions(by_kind["coreomics"])
+        if len(loaded):
+            matches = coreomics.build_or_update_matches(loaded, orders, folder / "lab_matches.csv")
+            subs = coreomics.link_orders(loaded, orders, matches)
+            if gl is not None and len(gl):
+                per = coreomics.per_sample(loaded, orders, gl, cfg.submissions)
+            outputs.append(coreomics.write_workbook(subs, matches, out / "internal" / "submissions.xlsx", per=per))
+    elif by_kind.get("coreomics"):
+        skipped.append({"section": "submissions check (CoreOmics against PPMS)", "reason": "no PPMS Order details"})
+
     checks = run_checks(fin, use, ag.get("po_vs_gl"))
     outputs.append(write_checks_md(checks, out / "checks.md"))
     editions = [(False, "dashboard.html"), (True, "dashboard_STAFF.html")]
@@ -100,7 +113,7 @@ def run_build(folder, out=None) -> dict:
         outputs.append(write_dashboard(build_dashboard_data(fin, use, ag, checks, cfg, staff), cfg, out / name))
     from .agent_file import write_agent_files
     outputs += write_agent_files(out, cfg, gl, orders, aff, fin,
-                                 build_dashboard_data(fin, use, ag, checks, cfg, False), skipped)
+                                 build_dashboard_data(fin, use, ag, checks, cfg, False), skipped, subs=subs, per=per)
     figs = render_figures(fin, use, cfg, out, aggie=ag)
     outputs += [p for paths in figs.values() for p in paths]
     if use:

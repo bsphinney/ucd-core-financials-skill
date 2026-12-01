@@ -122,3 +122,21 @@ are never overwritten.
   department, PI, spend, number of orders. Sorted UC Davis, other UC, external
   non-profit, industry, unclassified.
 - Table 2: spend by college/school (UC Davis) or affiliation, with the share of the total.
+
+## Submissions check (CoreOmics, optional)
+
+Runs only when a CoreOmics submissions export is in the folder. The two systems share no ID.
+
+- **Lab match.** A submission's PI is tied to a PPMS group by name: `high` = surname and first name;
+  `medium` = a first initial, first and last name swapped, or two labs of one PI told apart by the
+  institute; `low` = surname only, a similar spelling, or no lab under the PI's name but one under the
+  submitter's. Each guess and its reason is in `lab_matches.csv`; rows marked `confirmed = Y` are kept.
+  High and medium matches are used at once. A low match is only shown ("Lab match to confirm"): no
+  order is tied to it until the row is confirmed.
+- **Order match.** Each submission gets its lab's nearest order placed from 30 days before to 90 days
+  after it. An order goes to one submission; a submission left with only taken orders "shares an order".
+- **Per sample.** For each fiscal year complete in both the ledger and CoreOmics:
+  revenue per sample = PPMS revenue from services not listed in `submissions: other_services` ÷ samples
+  submitted; cost per sample = ledger expenses × cost share ÷ samples submitted. The cost share is
+  `submissions: cost_share`, or, when that is null, the listed-out revenue's complement: submitted-sample
+  revenue ÷ all PPMS revenue that year. Revenue is by order date and samples by submission date.

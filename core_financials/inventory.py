@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import aggie, gl as glmod, ppms
+from . import aggie, coreomics, gl as glmod, ppms
 from .io_util import locate, pulled_at
 
 KINDS = {
@@ -15,6 +15,7 @@ KINDS = {
     "pnl_balances": (aggie.PNL_SIG, "Balances"),
     "glide": (aggie.GLIDE_SIG, None),
     "ppms_orders": (ppms.ORDERS_SIG, None),
+    "coreomics": (coreomics.SUBMISSIONS_SIG, None),
 }
 NAMES = {
     "gl_page": "GL Transaction Listing (standard export)",
@@ -23,6 +24,7 @@ NAMES = {
     "pnl_balances": "Department P&L with Balances tab",
     "glide": "GLIDE report",
     "ppms_orders": "PPMS Order details report",
+    "coreomics": "CoreOmics submissions export (optional)",
 }
 ADDS = {
     "gl": "the whole financial dashboard: income and expense, campus assessment, Sankey, per-$1 split, "
@@ -61,6 +63,8 @@ def _coverage(path, kind):
     elif kind == "ppms_orders":
         df = ppms.load_orders([path])
         dates = df["ordered"]
+    elif kind == "coreomics":
+        dates = coreomics.load_submissions([path])["submitted"]
     else:
         return None, None, len(aggie.load_balances(path)), []
     dates = pd.to_datetime(dates, errors="coerce").dropna()
@@ -73,7 +77,7 @@ def _coverage(path, kind):
 def scan(folder) -> list:
     out = []
     for p in sorted(Path(folder).iterdir()):
-        if not p.is_file() or p.suffix.lower() not in DATA_EXT or p.name == "affiliations.csv":
+        if not p.is_file() or p.suffix.lower() not in DATA_EXT or p.name in ("affiliations.csv", "lab_matches.csv"):
             continue
         kind = detect(p)
         rec = {"path": str(p), "file": p.name, "kind": kind, "start": None, "end": None, "rows": 0, "months": []}

@@ -14,6 +14,7 @@
 | `brand` | Dashboard colours | `{primary: "#022851", accent: "#FFBF00"}` |
 | `rcci_window` | Date window (Date Ordered) for RCCI Tables 1 and 2 | `{start: "2024-07-01", end: "2025-06-30"}` |
 | `fixed_costs` | Which expenses count as fixed: expense `groups`, plus single `accounts` by number or name. Sets the `fixed` column agents use for "percent fixed" | `null` (the personnel groups) |
+| `submissions` | Only with a CoreOmics export, for cost and revenue per sample. `other_services`: PPMS services whose samples never come through CoreOmics (text found in the service name). `cost_share`: share of expenses belonging to submitted-sample work, 0 to 1; `null` = its share of PPMS revenue | `{other_services: [], cost_share: null}` |
 | `assessment_note` | Your own sentence for the assessment panel; `null` keeps the neutral default | `null` |
 | `coa_overrides` | Override any key of `reference/ucd-chart-of-accounts.yaml` | `{}` |
 

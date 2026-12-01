@@ -32,6 +32,7 @@ class Config:
     publications: dict = field(default_factory=dict)
     paid_staff: int | None = None
     fixed_costs: dict | None = None  # {"groups": [...], "accounts": [...]}; None = personnel groups
+    submissions: dict = field(default_factory=lambda: {"other_services": [], "cost_share": None})
 
 
 def load_coa(overrides: dict | None = None) -> dict:
@@ -68,6 +69,13 @@ def _fixed(raw):
     return {k: [str(x).strip() for x in raw.get(k) or []] for k in ("groups", "accounts")}
 
 
+def _submissions(raw):
+    raw = raw if isinstance(raw, dict) else {}
+    share = raw.get("cost_share")
+    return {"other_services": [str(x).strip() for x in raw.get("other_services") or []],
+            "cost_share": min(max(float(share), 0.0), 1.0) if share is not None else None}
+
+
 def load_config(path) -> Config:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     funds = {}
@@ -94,6 +102,7 @@ def load_config(path) -> Config:
         coa=load_coa(raw.get("coa_overrides")),
         paid_staff=int(raw["paid_staff"]) if raw.get("paid_staff") is not None else None,
         fixed_costs=_fixed(raw.get("fixed_costs")),
+        submissions=_submissions(raw.get("submissions")),
         publications=_pub_settings(raw.get("publications"), name),
     )
 
@@ -123,6 +132,11 @@ rcci_window: {{start: "{win_start}", end: "{win_end}"}}
 # Which expenses count as fixed (for "what share of our costs are fixed?"). Expense groups, plus single
 # accounts by number or name. null = the personnel groups only.
 fixed_costs: null
+
+# Only with a CoreOmics export, for cost and revenue per sample. other_services: PPMS services whose
+# samples never come through CoreOmics (text found in the service name). cost_share: the share of
+# expenses that belongs to submitted-sample work (0 to 1); null = its share of PPMS revenue.
+submissions: {{other_services: [], cost_share: null}}
 
 assessment_note: null
 
