@@ -151,3 +151,11 @@ def test_narrow_repull_replaces_only_the_funds_and_accounts_it_has(tmp_path, cfg
     gl = load_gl([full, narrow], cfg)
     assert round(gl["amount"].sum(), 2) == -35.0
     assert len(gl[(gl["account"] == "522400") & (gl["fund"] == "12100") & (gl["date"].dt.month == 3)]) == 3
+
+
+def test_three_overlapping_pulls_where_the_oldest_is_fully_replaced(tmp_path, cfg):
+    rows = [page_row("12100", "522400", "2024-05-02", 30.0, jname="J2")]
+    a = _aged(write_sheet(tmp_path / "a.xlsx", PAGE_COLS, rows), "2026-07-21")
+    b = _aged(write_sheet(tmp_path / "b.xlsx", PAGE_COLS, rows), "2026-09-01")
+    c = _aged(write_sheet(tmp_path / "c.xlsx", PAGE_COLS, rows), "2026-12-01")
+    assert load_gl([a, b, c], cfg)["amount"].sum() == 30.0

@@ -59,8 +59,11 @@ def _newest_pull_wins(frames: list) -> list:
     frames = sorted(frames, key=lambda f: (f.attrs["pulled"], f["source_file"].iat[0]))
     kept = []
     for i, f in enumerate(frames):
+        layout = f["layout"].iat[0]
         for newer in frames[i + 1:]:
-            if newer["layout"].iat[0] != f["layout"].iat[0] or newer.empty:
+            if f.empty:  # already replaced in full
+                break
+            if newer["layout"].iat[0] != layout:
                 continue
             lo, hi = newer["date"].min(), newer["date"].max()
             pairs = set(zip(newer["fund"], newer["account"]))
