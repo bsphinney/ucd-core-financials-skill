@@ -125,7 +125,8 @@ have Claude read papers. The steps:
      instrument and the exact words of its acknowledgment).
 2. **Search.** `python run.py publications my_core/` searches Europe PMC (all of PubMed
    plus open-access full text) and Crossref. The first run takes 15–30 minutes, and
-   searches are cached for the rest of the calendar month. Add `--limit 20` for a quick test on the 20 most recent labs.
+   searches are cached for the rest of the calendar month (`--refresh` searches again now,
+   to pick up papers published since). Add `--limit 20` for a quick test on the 20 most recent labs.
 3. **Read the flagged papers.** `python run.py publications my_core/ --excerpts` fetches
    the free full text of each paper that doesn't name the core and pulls out the passages
    that say where the work was done. Claude reviews them

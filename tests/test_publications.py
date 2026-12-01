@@ -550,3 +550,29 @@ def test_crossref_reports_searches_with_more_results_than_it_read(monkeypatch):
     c.search([("Kim", "Ana"), ("Lee", "Bo")], datetime(2024, 1, 1), datetime(2025, 1, 1))
     assert len(c.truncated) == 1
 
+
+
+def test_refresh_ignores_saved_searches(tmp_path):
+    (tmp_path / "e.json").write_text(json.dumps({"q": [{"pmid": "1"}]}), encoding="utf-8")
+    (tmp_path / "c.json").write_text(json.dumps({"k": [{"doi": "x"}]}), encoding="utf-8")
+    assert P.EuropePMC(tmp_path / "e.json").cache and P.Crossref(tmp_path / "c.json").cache
+    assert P.EuropePMC(tmp_path / "e.json", refresh=True).cache == {}
+    assert P.Crossref(tmp_path / "c.json", refresh=True).cache == {}
+
+
+def test_cli_refresh_flag_reaches_both_clients(tmp_path, monkeypatch, sample):
+    import shutil
+    from core_financials import cli
+    folder = tmp_path / "core"
+    shutil.copytree("sample_data/example_core", folder, ignore=shutil.ignore_patterns("out"))
+    seen = {}
+
+    def fake(name, client):
+        def make(*a, **k):
+            seen[name] = k
+            return client
+        return make
+    monkeypatch.setattr(P, "EuropePMC", fake("epmc", FakeClient()))
+    monkeypatch.setattr(P, "Crossref", fake("cr", FakeCrossref({})))
+    assert cli.main(["publications", str(folder), "--limit", "5", "--refresh"]) == 0
+    assert seen["epmc"].get("refresh") is True and seen["cr"].get("refresh") is True

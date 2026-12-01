@@ -116,7 +116,7 @@ def _build(folder: Path) -> int:
     return 0
 
 
-def _publications(folder: Path, limit=None, excerpts=False, methods_check=False) -> int:
+def _publications(folder: Path, limit=None, excerpts=False, methods_check=False, refresh=False) -> int:
     if excerpts or methods_check:
         from ._deps import ensure
         ensure(["pypdf"])  # some free copies of papers are PDFs
@@ -139,7 +139,7 @@ def _publications(folder: Path, limit=None, excerpts=False, methods_check=False)
         keep = orders[orders["is_revenue"]].groupby("group")["ordered"].max().nlargest(limit).index
         orders = orders[orders["group"].isin(keep)]
     out = folder / "out" / "internal"
-    client = P.EuropePMC(out / "publications_cache.json.gz")
+    client = P.EuropePMC(out / "publications_cache.json.gz", refresh=refresh)
     print("Searching Europe PMC (includes all of PubMed) and Crossref (journals PubMed doesn't index). "
           "Author names are sent to europepmc.org and api.crossref.org.")
 
@@ -149,7 +149,7 @@ def _publications(folder: Path, limit=None, excerpts=False, methods_check=False)
     failed, cr = [], None
     try:
         rows = P.find_papers(orders, s, client, progress, failed)
-        cr = P.Crossref(out / "crossref_cache.json")
+        cr = P.Crossref(out / "crossref_cache.json", refresh=refresh)
         if hasattr(cr, "prefetch"):
             cr.prefetch(P.crossref_pairs(orders, s))
         journals = {(((x.get("journalInfo") or {}).get("journal") or {}).get("title") or "")
@@ -319,6 +319,8 @@ def main(argv=None) -> int:
     pp = sub.add_parser("publications", help="find customers' papers and check they name the core (online)")
     pp.add_argument("folder", type=Path)
     pp.add_argument("--limit", type=int, help="only the N labs with the most recent orders (for a quick test)")
+    pp.add_argument("--refresh", action="store_true",
+                    help="search again instead of reusing this month's saved searches (15-30 minutes)")
     pp.add_argument("--excerpts", action="store_true",
                     help="also read flagged papers' full text and write excerpts for review")
     pp.add_argument("--methods-check", action="store_true",
@@ -335,7 +337,7 @@ def main(argv=None) -> int:
         print(f"ERROR: {folder} is not a folder")
         return 2
     if args.cmd == "publications":
-        return _publications(folder, args.limit, args.excerpts, args.methods_check)
+        return _publications(folder, args.limit, args.excerpts, args.methods_check, args.refresh)
     return {"init": _init, "inventory": _inventory, "affiliations": _affiliations, "build": _build}[args.cmd](folder)
 
 

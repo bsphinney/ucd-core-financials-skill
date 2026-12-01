@@ -96,4 +96,4 @@ def test_pdf_reader_is_a_listed_dependency():
 
 def test_version_matches_the_release():
     import core_financials
-    assert core_financials.__version__ == "0.2.1"
+    assert core_financials.__version__ == "0.2.2"

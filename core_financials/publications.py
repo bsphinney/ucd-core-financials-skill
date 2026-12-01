@@ -588,9 +588,11 @@ class Crossref:
     """Crossref works by author name and publication window, with a JSON cache. No key needed."""
     API = "https://api.crossref.org/works"
 
-    def __init__(self, cache_path=None, pause=0.2):
+    def __init__(self, cache_path=None, pause=0.2, refresh=False):
+        """refresh=True starts with no saved searches; the cache file is rewritten as the run goes."""
         self.cache_path = Path(cache_path) if cache_path else None
-        self.cache = json.loads(self.cache_path.read_text(encoding="utf-8")) if self.cache_path and self.cache_path.exists() else {}
+        saved = self.cache_path and self.cache_path.exists() and not refresh
+        self.cache = json.loads(self.cache_path.read_text(encoding="utf-8")) if saved else {}
         self.pause, self.truncated = pause, []
 
     @staticmethod
@@ -680,9 +682,10 @@ def _read_cache(path) -> dict:
 class EuropePMC:
     """Search with a JSON cache, so re-runs and interrupted runs don't repeat queries."""
 
-    def __init__(self, cache_path=None, pause=0.1):
+    def __init__(self, cache_path=None, pause=0.1, refresh=False):
+        """refresh=True starts with no saved searches; the cache file is rewritten as the run goes."""
         self.cache_path = Path(cache_path) if cache_path else None
-        self.cache = _read_cache(self.cache_path)
+        self.cache = {} if refresh else _read_cache(self.cache_path)
         self.pause, self.truncated = pause, []
         self.used = set()  # only searches this run used are saved, so old date windows don't pile up
 
