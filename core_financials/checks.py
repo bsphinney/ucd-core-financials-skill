@@ -79,5 +79,5 @@ def write_checks_md(checks, path) -> Path:
         res = "INFO" if c.kind == "info" else ("PASS" if c.passed else "**FAIL**")
         lines.append(f"| {res} | {c.name} | {c.detail} |")
     p = Path(path)
-    p.write_text("\n".join(lines) + "\n")
+    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return p

@@ -126,6 +126,22 @@ def _gl_overlap_notes(inv) -> list:
     return (["## GL pulls that overlap", ""] + notes + [""]) if notes else []
 
 
+def _ppms_overlap_notes(inv) -> list:
+    """Two PPMS exports covering the same order dates: say which one the build uses there."""
+    notes = []
+    for old, new, lo, hi, replaced in ppms.overlapping_exports([r["path"] for r in inv if r["kind"] == "ppms_orders"]):
+        a, b = Path(old).name, Path(new).name
+        if replaced:
+            notes.append(f"- {a} and {b} overlap from {lo:%Y-%m-%d} to {hi:%Y-%m-%d}. For the dates {b} covers, "
+                         f"the build uses only {b}, the newer export, so orders removed from PPMS since {a} "
+                         f"stay out. If that's not the one you want, move the other out of this folder.")
+        else:
+            notes.append(f"- {a} and {b} overlap from {lo:%Y-%m-%d} to {hi:%Y-%m-%d}. {b} looks filtered: it "
+                         f"lacks many of the orders {a} has in its dates, so both are used. Orders removed "
+                         f"from PPMS since {a} will still be counted; re-export the full report to be sure.")
+    return (["## PPMS exports that overlap", ""] + notes + [""]) if notes else []
+
+
 def reports_needed_md(inv, cfg) -> str:
     kinds = {r["kind"] for r in inv if r["kind"]}
     dept = cfg.financial_department or "<your Financial Department code>"
@@ -138,6 +154,7 @@ def reports_needed_md(inv, cfg) -> str:
         lines.append(f"| {r['file']} | {name} | {cover} | {r['rows']} |")
     lines.append("")
     lines += _gl_overlap_notes(inv)
+    lines += _ppms_overlap_notes(inv)
     todo = []
     has_gl = bool(kinds & {"gl_page", "gl_wide"})
     if not has_gl:

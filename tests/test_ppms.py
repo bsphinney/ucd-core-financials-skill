@@ -29,3 +29,26 @@ def test_group_key_casefold(tmp_path):
 def test_invoiced_parsed(tmp_path):
     p = write_orders(tmp_path / "o.xlsx", [order_row(1, "A", 1, "2025/01/02 10:00:00", invoiced="N")])
     assert list(load_orders([p])["invoiced"]) == [False]
+
+
+def test_newer_export_replaces_older_in_its_dates(tmp_path):
+    """An order removed from PPMS, or a line edited there, after the older export must not come back."""
+    d = "2025/01/0{} 10:00:00"
+    old = write_orders(tmp_path / "old.xlsx", [order_row(1, "A", 100, d.format(2)), order_row(2, "A", 50, d.format(3)),
+                                               order_row(3, "A", 70, d.format(4))] +
+                       [order_row(10 + i, "B", 10, d.format(5)) for i in range(20)])
+    new = write_orders(tmp_path / "new.xlsx", [order_row(1, "A", 100, d.format(2)), order_row(3, "A", 75, d.format(4)),
+                                               order_row(4, "A", 20, "2025/02/01 10:00:00")] +
+                       [order_row(10 + i, "B", 10, d.format(5)) for i in range(20)])
+    o = load_orders([old, new])
+    assert "2" not in set(o["order"])                       # removed in PPMS
+    assert list(o[o["order"] == "3"]["price"]) == [75]      # edited in PPMS: one line, the new price
+    assert len(o) == 23
+
+
+def test_filtered_newer_export_does_not_hide_older_orders(tmp_path):
+    d = "2025/01/0{} 10:00:00"
+    old = write_orders(tmp_path / "old.xlsx", [order_row(i, "A", 10, d.format(1 + i % 8)) for i in range(1, 21)])
+    new = write_orders(tmp_path / "new.xlsx", [order_row(i, "A", 10, d.format(1 + i % 8)) for i in (1, 9)] +
+                       [order_row(99, "A", 5, "2025/03/01 10:00:00")])
+    assert len(load_orders([old, new])) == 21

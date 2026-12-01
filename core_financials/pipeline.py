@@ -107,9 +107,9 @@ def run_build(folder, out=None) -> dict:
     from .summary import build_facts
     outputs.append(write_benchmark(fin, use, cfg, out / "benchmark.csv"))
     facts = build_facts(fin, use, checks, inv, cfg)
-    (out / "facts.json").write_text(json.dumps(facts, indent=2, default=str))
+    (out / "facts.json").write_text(json.dumps(facts, indent=2, default=str), encoding="utf-8")
     outputs.append(out / "facts.json")
-    (out / "reports-needed.md").write_text(reports_needed_md(inv, cfg))
+    (out / "reports-needed.md").write_text(reports_needed_md(inv, cfg), encoding="utf-8")
     outputs.append(out / "reports-needed.md")
     return {"outputs": [str(p) for p in outputs], "skipped": skipped,
             "checks": [{"name": c.name, "passed": c.passed, "detail": c.detail, "kind": c.kind} for c in checks],

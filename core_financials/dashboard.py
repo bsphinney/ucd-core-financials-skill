@@ -87,7 +87,7 @@ def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool) -> dic
 def _vendor_js() -> str:
     parts = []
     for p in VENDOR:
-        js = re.sub(r"//# sourceMappingURL=\S+", "", p.read_text())
+        js = re.sub(r"//# sourceMappingURL=\S+", "", p.read_text(encoding="utf-8"))
         parts.append(f"<script>\n{js}\n</script>")
     return "\n".join(parts)
 
@@ -98,12 +98,12 @@ def _json(obj) -> str:
 
 
 def write_dashboard(data: dict, cfg, out_path) -> Path:
-    html = TEMPLATE.read_text()
+    html = TEMPLATE.read_text(encoding="utf-8")
     title = f"{cfg.core_name} — Financial Dashboard" + (" (Staff Edition)" if data["meta"]["staff"] else "")
     html = html.replace("__TITLE__", title.replace("<", "&lt;"))
     html = html.replace("<!--__VENDOR__-->", _vendor_js())
     html = html.replace("/*__DATA__*/", f"const DATA = {_json(data)};\n")
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(html)
+    out.write_text(html, encoding="utf-8")
     return out

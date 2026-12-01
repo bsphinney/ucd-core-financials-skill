@@ -89,8 +89,8 @@ def write_page(path, rows: list[dict], fu: pd.DataFrame, s: dict, core_name: str
     }
     # Every "<" escaped, so no text in the data (a title with "</script>" or "<!--") can end the data block early.
     blob = json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
-    page = TEMPLATE.read_text().replace("__TITLE__", html.escape(data["meta"]["title"])).replace("__DATA__", blob)
+    page = TEMPLATE.read_text(encoding="utf-8").replace("__TITLE__", html.escape(data["meta"]["title"])).replace("__DATA__", blob)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(page)
+    path.write_text(page, encoding="utf-8")
     return path

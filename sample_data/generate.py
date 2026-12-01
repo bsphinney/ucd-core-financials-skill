@@ -377,7 +377,7 @@ def generate(out_dir, seed: int = 2026) -> None:
     _write(out / "pnl_fy2026.xlsx", PNL_COLS, pnl_rows(gl), "Balances")
     _write(out / "glide_fy2026.xlsx", GLIDE_COLS, glide_rows(rng), "page")
     _write(out / "ppms_order_details.xlsx", ORDER_COLS, order_rows(rng), "Order details report")
-    (out / "core-config.yaml").write_text(CONFIG)
+    (out / "core-config.yaml").write_text(CONFIG, encoding="utf-8")
 
 
 if __name__ == "__main__":

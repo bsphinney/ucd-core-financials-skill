@@ -183,7 +183,7 @@ def write_batches(records: list[dict], folder, size: int = 45) -> list[Path]:
     paths = []
     for i in range(0, len(records), size):
         p = folder / f"batch{i // size + 1}.json"
-        p.write_text(json.dumps(records[i:i + size], ensure_ascii=False, indent=1))
+        p.write_text(json.dumps(records[i:i + size], ensure_ascii=False, indent=1), encoding="utf-8")
         paths.append(p)
     return paths
 
@@ -191,7 +191,7 @@ def write_batches(records: list[dict], folder, size: int = 45) -> list[Path]:
 def load_verdicts(folder) -> dict:
     out = {}
     for p in sorted(Path(folder).glob("verdict*.json")):
-        for v in json.loads(p.read_text()):
+        for v in json.loads(p.read_text(encoding="utf-8")):
             if v.get("verdict") in VERDICTS:
                 out[int(v["n"])] = v
     return out

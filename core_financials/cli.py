@@ -61,7 +61,7 @@ def _inventory(folder: Path) -> int:
         print(f"{r['file'][:45]:45} {NAMES.get(r['kind'], 'not recognised')[:55]:55} {cover}")
     out = folder / "out"
     out.mkdir(exist_ok=True)
-    (out / "reports-needed.md").write_text(reports_needed_md(inv, cfg))
+    (out / "reports-needed.md").write_text(reports_needed_md(inv, cfg), encoding="utf-8")
     print(f"\nWrote {out / 'reports-needed.md'}")
     return 0
 
@@ -117,6 +117,9 @@ def _build(folder: Path) -> int:
 
 
 def _publications(folder: Path, limit=None, excerpts=False, methods_check=False) -> int:
+    if excerpts or methods_check:
+        from ._deps import ensure
+        ensure(["pypdf"])  # some free copies of papers are PDFs
     from . import publications as P
     from .config import load_config
     from .inventory import scan
@@ -143,7 +146,7 @@ def _publications(folder: Path, limit=None, excerpts=False, methods_check=False)
     def progress(i, n, person):
         if i % 50 == 0:
             print(f"  {i}/{n} people searched", flush=True)
-    failed = []
+    failed, cr = [], None
     try:
         rows = P.find_papers(orders, s, client, progress, failed)
         cr = P.Crossref(out / "crossref_cache.json")
@@ -169,7 +172,7 @@ def _publications(folder: Path, limit=None, excerpts=False, methods_check=False)
         import json
         reviews = P.load_methods_reviews(review_dir)
         verdicts = P.verdicts_from_reviews(reviews, verdicts)
-        methods = P.classify_methods(list(json.loads(mc_path.read_text()).values()), reviews)
+        methods = P.classify_methods(list(json.loads(mc_path.read_text(encoding="utf-8")).values()), reviews)
     path = out / "publications.xlsx"
     P.write_workbook(rows, fu, s, path, verdicts=verdicts or None, methods=methods)
     from . import paper_page
@@ -177,7 +180,7 @@ def _publications(folder: Path, limit=None, excerpts=False, methods_check=False)
     lib_path = review_dir / "read_in_library.json"
     page = paper_page.write_page(
         out / "publications.html", rows, fu, s, cfg.core_name, verdicts=verdicts, methods=methods,
-        library=json.loads(lib_path.read_text()) if lib_path.exists() else None,
+        library=json.loads(lib_path.read_text(encoding="utf-8")) if lib_path.exists() else None,
         n_people=len(P.people_from_orders(orders, P.settings(s))),
         orders_span=(orders["ordered"].min(), orders["ordered"].max()))
     n = {st: sum(r["status"] == st for r in rows) for st in (P.NAMED, P.NOT_NAMED, P.CANT_CHECK, P.OTHER, P.OUTSIDE)}
@@ -196,6 +199,9 @@ def _publications(folder: Path, limit=None, excerpts=False, methods_check=False)
     if getattr(client, "truncated", None):
         print(f"  {len(client.truncated)} searches had more than 1,000 results and were cut off (very common "
               "names); add a technique_also list to narrow them.")
+    if getattr(cr, "truncated", None):
+        print(f"  {len(cr.truncated)} Crossref searches had more results than were read (very common names), so "
+              "some papers outside PubMed may be missing for those labs.")
     if verdicts:
         ask = {k for k, v in verdicts.items() if str(v.get("action", "")).startswith("Ask")}
         print(f"  Full-text review: {len(verdicts)} papers reviewed; {len(ask)} to raise with the lab "
@@ -231,7 +237,7 @@ def _methods_check(P, rows, s, client, verdicts, path: Path) -> None:
         print("Add core_grants under publications: in core-config.yaml first (each grant-funded instrument and "
               "the words of its acknowledgment); without them the methods can't be judged.")
         return
-    done = json.loads(path.read_text()) if path.exists() else {}
+    done = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     recs = {}
     for r in P.credited(rows, verdicts):
         k = P.row_key(r)
@@ -250,7 +256,7 @@ def _methods_check(P, rows, s, client, verdicts, path: Path) -> None:
     for g in got:
         done[g["key"]] = {k: (g[k][:2] if k == "ms_paragraphs" else g[k]) for k in keep if k in g}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(done, ensure_ascii=False, indent=1))
+    path.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def _write_excerpts(P, rows, s, client, review_dir: Path) -> None:
@@ -279,8 +285,8 @@ def _write_excerpts(P, rows, s, client, review_dir: Path) -> None:
     P.keep_review(review_dir, auto)
     (review_dir / "index.json").unlink(missing_ok=True)
     paths = T.write_batches(readable, review_dir)
-    (review_dir / "index.json").write_text(json.dumps({r["n"]: r["key"] for r in done}))
-    (review_dir / "read_in_library.json").write_text(json.dumps(library, ensure_ascii=False, indent=1))
+    (review_dir / "index.json").write_text(json.dumps({r["n"]: r["key"] for r in done}), encoding="utf-8")
+    (review_dir / "read_in_library.json").write_text(json.dumps(library, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"  {len(readable)} to review, in {len(paths)} batch files in {review_dir}")
     if auto:
         print(f"  {len(auto)} papers outside PubMed never mention the core's techniques: closed automatically")
@@ -297,6 +303,9 @@ def _combine(paths, out: Path) -> int:
 
 
 def main(argv=None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # a Windows console can't print "→" or "✗" in its default encoding
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     from ._deps import ensure
     ensure(["pandas", "openpyxl", "xlrd", "matplotlib", "yaml"])
     ap = argparse.ArgumentParser(prog="run.py", description="UC Davis core financial and usership reports")

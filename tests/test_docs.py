@@ -75,3 +75,25 @@ def test_readme_explains_downloading_reports_with_chrome():
     assert "never\n   types passwords" in r or "never types passwords" in r
     _, text = _front()
     assert "Claude in Chrome" in text
+
+
+def test_every_text_file_is_read_and_written_as_utf8():
+    """Windows' default encoding can't hold '−', '→' or '✗' and can't read the page templates."""
+    import re
+    bad = []
+    for p in [*(SKILL_ROOT / "core_financials").glob("*.py"), *(SKILL_ROOT / "sample_data").glob("*.py"),
+              *(SKILL_ROOT / "tools").glob("*.py")]:
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"\.(read_text|write_text)\(", line) and "encoding=" not in line:
+                bad.append(f"{p.name}:{n}")
+    assert not bad, bad
+
+
+def test_pdf_reader_is_a_listed_dependency():
+    assert "pypdf" in (SKILL_ROOT / "requirements.txt").read_text()
+    assert '"pypdf"' in (SKILL_ROOT / "core_financials" / "cli.py").read_text()
+
+
+def test_version_matches_the_release():
+    import core_financials
+    assert core_financials.__version__ == "0.2.1"

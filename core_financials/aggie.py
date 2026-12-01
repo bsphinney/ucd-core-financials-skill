@@ -35,10 +35,12 @@ def load_po(paths, cfg) -> pd.DataFrame:
             "amount": pd.to_numeric(df["PO Line Distribution Amount"], errors="coerce").fillna(0.0),
             "created": pd.to_datetime(df["PO Creation Date"], errors="coerce", format="mixed"),
         })
+        # A line in two pulls counts once; identical lines inside one pull are separate purchases, all kept.
+        out["_occ"] = out.groupby(list(out.columns), dropna=False).cumcount()
         frames.append(out)
     if not frames:
         return pd.DataFrame(columns=["supplier", "item", "account", "fund", "amount", "created", "fy"])
-    po = pd.concat(frames, ignore_index=True).drop_duplicates()
+    po = pd.concat(frames, ignore_index=True).drop_duplicates().drop(columns="_occ")
     po = po[po["created"].notna() & (po["account"] != "")]
     if cfg.funds:
         po = po[po["fund"].isin(set(cfg.funds))]
@@ -79,6 +81,12 @@ def _find(cols, prefix):
     return None
 
 
+def _num(v) -> float:
+    """A cell as a number; blank or text counts as 0."""
+    n = pd.to_numeric(v, errors="coerce")
+    return 0.0 if pd.isna(n) else float(n)
+
+
 def load_balances(path) -> list:
     df = read_table(path, PNL_SIG, sheet="Balances")
     if df is None:
@@ -94,7 +102,7 @@ def load_balances(path) -> list:
     for r in df.itertuples(index=False):
         rec = dict(zip(df.columns, r))
         rows.append({"fund": rec["Fund"], "project": str(rec.get("Project Description") or "").strip(),
-                     **{k: float(pd.to_numeric(rec[c], errors="coerce") or 0.0) for k, c in cols.items()}})
+                     **{k: _num(rec[c]) for k, c in cols.items()}})
     return rows
 
 

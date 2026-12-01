@@ -77,3 +77,20 @@ def test_reports_needed_flags_a_newer_gl_pull_with_fewer_funds(tmp_path):
     cfg = load_config(tmp_path / "core-config.yaml")
     text = reports_needed_md(scan(tmp_path), cfg)
     assert "gl_one_fund.xlsx" in text and "filtered" in text
+
+
+def test_reports_needed_says_which_ppms_export_is_used_where_two_overlap(tmp_path):
+    from conftest import order_row, write_orders
+    for f in SAMPLE.iterdir():
+        if f.is_file() and "ppms" not in f.name.lower() and "order" not in f.name.lower():
+            shutil.copy(f, tmp_path / f.name)
+    d = "2025/01/0{} 10:00:00"
+    write_orders(tmp_path / "orders_old.xlsx", [order_row(i, "A", 10, d.format(1 + i % 8)) for i in range(1, 21)])
+    write_orders(tmp_path / "orders_new.xlsx", [order_row(i, "A", 10, d.format(1 + i % 8)) for i in range(2, 22)] +
+                 [order_row(99, "A", 5, "2025/03/01 10:00:00")])
+    write_orders(tmp_path / "orders_one_lab.xlsx", [order_row(5, "A", 10, d.format(6)),
+                                                    order_row(100, "A", 5, "2025/04/01 10:00:00")])
+    text = reports_needed_md(scan(tmp_path), load_config(tmp_path / "core-config.yaml"))
+    assert "## PPMS exports that overlap" in text
+    assert "orders_old.xlsx and orders_new.xlsx" in text and "uses only orders_new.xlsx" in text
+    assert "orders_one_lab.xlsx looks filtered" in text

@@ -67,24 +67,31 @@ def parse_user(name: str) -> tuple[str, str]:
     return " ".join(parts[:i + 1]), parts[i + 1]
 
 
-def _window(ords, years_after):
+def _month_end(d: date) -> date:
+    return (d.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+
+
+def _window(ords, years_after, today=None):
+    """First order to `years_after` years after the last, stopping at the end of this month: a fixed end
+    keeps the search text, and so the cache, the same for every run in the month."""
     start = ords["ordered"].min().date()
-    end = min(ords["ordered"].max().date() + timedelta(days=round(365.25 * years_after)), date.today())
+    end = min(ords["ordered"].max().date() + timedelta(days=round(365.25 * years_after)),
+              _month_end(today or date.today()))
     return start, end
 
 
-def people_from_orders(orders: pd.DataFrame, s: dict) -> list[dict]:
+def people_from_orders(orders: pd.DataFrame, s: dict, today=None) -> list[dict]:
     o = orders[orders["is_revenue"]]
     people = []
     for group, g in o.groupby("group"):
         last, first = parse_group(group)
-        start, end = _window(g, s["years_after"])
+        start, end = _window(g, s["years_after"], today)
         people.append({"last": last, "first": first, "role": "PI", "group": group, "start": start, "end": end})
         for user, u in g.groupby("user"):
             ul, uf = parse_user(user)
             if not ul or (ul.casefold() == last.casefold() and uf[:1].casefold() == first[:1].casefold()):
                 continue
-            us, ue = _window(u, s["years_after"])
+            us, ue = _window(u, s["years_after"], today)
             people.append({"last": ul, "first": uf, "role": "submitter", "group": group, "start": us, "end": ue,
                            "user": user})
     return people
@@ -396,10 +403,10 @@ def load_review(folder) -> dict:
     numbered through index.json."""
     from .fulltext import load_verdicts
     folder = Path(folder)
-    out = json.loads((folder / "reviewed.json").read_text()) if (folder / "reviewed.json").exists() else {}
+    out = json.loads((folder / "reviewed.json").read_text(encoding="utf-8")) if (folder / "reviewed.json").exists() else {}
     idx = folder / "index.json"
     if idx.exists():
-        keys = {int(k): v for k, v in json.loads(idx.read_text()).items()}
+        keys = {int(k): v for k, v in json.loads(idx.read_text(encoding="utf-8")).items()}
         out.update({keys[n]: v for n, v in load_verdicts(folder).items() if n in keys})
     return out
 
@@ -411,7 +418,7 @@ def keep_review(folder, extra: dict | None = None) -> dict:
     done = {**load_review(folder), **(extra or {})}
     if done:
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "reviewed.json").write_text(json.dumps(done, ensure_ascii=False, indent=1))
+        (folder / "reviewed.json").write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding="utf-8")
     return done
 
 
@@ -438,7 +445,7 @@ def load_methods_reviews(folder) -> dict:
     """Reviewers' answers from paper_review/methods_review*.json: key -> {our_core, methods, confidence, evidence}."""
     out = {}
     for p in sorted(Path(folder).glob("methods_review*.json")):
-        for r in json.loads(p.read_text()):
+        for r in json.loads(p.read_text(encoding="utf-8")):
             if r.get("key"):
                 out[str(r["key"])] = r
     return out
@@ -583,14 +590,14 @@ class Crossref:
 
     def __init__(self, cache_path=None, pause=0.2):
         self.cache_path = Path(cache_path) if cache_path else None
-        self.cache = json.loads(self.cache_path.read_text()) if self.cache_path and self.cache_path.exists() else {}
-        self.pause = pause
+        self.cache = json.loads(self.cache_path.read_text(encoding="utf-8")) if self.cache_path and self.cache_path.exists() else {}
+        self.pause, self.truncated = pause, []
 
     @staticmethod
     def key(names, start, end):
         return " + ".join(f"{f} {l}".strip() for l, f in names) + f"|{start:%Y-%m-%d}|{end:%Y-%m-%d}"
 
-    def search(self, names, start, end, rows=100) -> list[dict]:
+    def search(self, names, start, end, rows=300) -> list[dict]:
         """Works with every one of names [(last, first), ...] as an author, published in [start, end]."""
         key = self.key(names, start, end)
         if key not in self.cache:
@@ -607,6 +614,8 @@ class Crossref:
                     if attempt == 3:
                         raise
                     time.sleep(2 ** attempt * 3)
+            if int(d.get("message", {}).get("total-results") or 0) > rows:
+                self.truncated.append(key)  # more matches than were read: some of this pair's papers may be missed
             want = {l.casefold() for l, _ in names}
             self.cache[key] = [crossref_paper(i) for i in d.get("message", {}).get("items", [])
                                if want <= {(a.get("family") or "").casefold() for a in i.get("author") or []}]
@@ -634,7 +643,7 @@ class Crossref:
         if self.cache_path:
             self.cache_path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.cache_path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self.cache))
+            tmp.write_text(json.dumps(self.cache), encoding="utf-8")
             tmp.replace(self.cache_path)
 
 
@@ -665,7 +674,7 @@ def _read_cache(path) -> dict:
         b = path.read_bytes()
         return json.loads(gzip.decompress(b) if path.suffix == ".gz" else b)
     plain = path.with_suffix("") if path.suffix == ".gz" else None
-    return json.loads(plain.read_text()) if plain and plain.exists() else {}
+    return json.loads(plain.read_text(encoding="utf-8")) if plain and plain.exists() else {}
 
 
 class EuropePMC:

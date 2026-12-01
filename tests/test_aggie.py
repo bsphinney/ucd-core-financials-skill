@@ -69,3 +69,19 @@ def test_glide_drops_name_columns(tmp_path):
     cats = A.glide_by_category(g)
     assert cats == [{"category": "Travel - Domestic", "amount": 120.0, "by_fy": {2026: 120.0}}]
     assert "jane" not in json.dumps(cats).lower()
+
+
+def test_blank_balance_cell_counts_as_zero(tmp_path):
+    rows = [dict(zip(PNL_COLS, r)) for r in [["XTST001", "12100", "TEST CORE", None, -400, 380, -20],
+                                             ["XTST001", "16200", "TEST CORE", -5, None, None, -5]]]
+    t = A.balances_total(A.load_balances(write_sheet(tmp_path / "pnl.xlsx", PNL_COLS, rows, sheet="Balances")))
+    assert t == {"beginning": -5.0, "revenue": -400.0, "expense": 380.0, "ending": -25.0}
+
+
+def test_identical_po_lines_in_one_file_are_both_kept(tmp_path, cfg):
+    line = po_row("ACME", "522400", "12100", 100.0, created="12-19-2023")
+    (tmp_path / "a").mkdir()
+    one = _po(tmp_path, [line, line])
+    again = _po(tmp_path / "a", [line, line])
+    assert A.load_po([one], cfg)["amount"].sum() == 200.0
+    assert A.load_po([one, again], cfg)["amount"].sum() == 200.0   # the same pull twice counts once

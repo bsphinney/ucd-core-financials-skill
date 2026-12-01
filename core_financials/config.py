@@ -34,7 +34,7 @@ class Config:
 
 
 def load_coa(overrides: dict | None = None) -> dict:
-    coa = yaml.safe_load(COA_PATH.read_text())
+    coa = yaml.safe_load(COA_PATH.read_text(encoding="utf-8"))
     coa = copy.deepcopy(coa)
     for k, v in (overrides or {}).items():
         coa[k] = v
@@ -62,7 +62,7 @@ def _pub_settings(raw, name):
 
 
 def load_config(path) -> Config:
-    raw = yaml.safe_load(Path(path).read_text()) or {}
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     funds = {}
     for code, info in (raw.get("funds") or {}).items():
         code = str(code).strip()
@@ -141,6 +141,6 @@ def write_config_template(path, proposed_funds: dict | None = None, core_name: s
         lines.append(f'  "{code}": {{label: "{desc}", role: {role}}}')
     today = date.today()
     start_fy = today.year - 2 if today.month >= 7 else today.year - 3
-    Path(path).write_text(TEMPLATE.format(
-        core_name=core_name, short_name=core_name, dept=dept, project=project,
-        funds="\n".join(lines), win_start=f"{start_fy}-07-01", win_end=today.isoformat()))
+    text = TEMPLATE.format(core_name=core_name, short_name=core_name, dept=dept, project=project,
+                           funds="\n".join(lines), win_start=f"{start_fy}-07-01", win_end=today.isoformat())
+    Path(path).write_text(text, encoding="utf-8")

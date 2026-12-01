@@ -63,7 +63,7 @@ def test_people_cover_pi_and_submitter_with_windows():
     assert not any(p["group"] == "Nobody, Nora" for p in people)          # quote never accepted
     assert not any(p["last"] == "Ngata" and p["role"] == "submitter" for p in people)  # submitter is the PI
     r = next(p for p in people if p["last"] == "Lindqvist")
-    assert r["start"] == datetime(2025, 6, 10).date() and r["end"].year == 2028 or r["end"] <= datetime.now().date()
+    assert r["start"] == datetime(2025, 6, 10).date() and r["end"].year == 2028 or r["end"] <= P._month_end(datetime.now().date())
 
 
 def test_query_uses_author_window_and_sections():
@@ -531,3 +531,22 @@ def test_titles_lose_encoded_markup():
     paper = _paper("8", [_author("Okafor", "Grace", "UC Davis")], title="The fungus &lt;i&gt;Caecomyces&lt;/i&gt; grows")
     rows = P.find_papers(ORDERS, CFG, FakeClient(technique={"Okafor G": [paper]}))
     assert rows[0]["title"] == "The fungus Caecomyces grows"
+
+
+def test_search_window_is_the_same_all_month_so_the_cache_is_reused():
+    s = P.settings(CFG)
+    a = P.people_from_orders(ORDERS, s, today=datetime(2026, 12, 1).date())
+    b = P.people_from_orders(ORDERS, s, today=datetime(2026, 12, 19).date())
+    assert [(p["start"], p["end"]) for p in a] == [(p["start"], p["end"]) for p in b]
+    assert max(p["end"] for p in a) <= datetime(2026, 12, 31).date()
+
+
+def test_crossref_reports_searches_with_more_results_than_it_read(monkeypatch):
+    class R:
+        def read(self):
+            return json.dumps({"message": {"total-results": 950, "items": []}}).encode()
+    monkeypatch.setattr(P.urllib.request, "urlopen", lambda *a, **k: R())
+    c = P.Crossref(pause=0)
+    c.search([("Kim", "Ana"), ("Lee", "Bo")], datetime(2024, 1, 1), datetime(2025, 1, 1))
+    assert len(c.truncated) == 1
+

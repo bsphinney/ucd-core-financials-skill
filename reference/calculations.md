@@ -93,6 +93,11 @@ shareable version. Inflow always equals outflow.
 - Groups are case-folded before counting.
 - Customer mix: share of revenue by affiliation (from confirmed `affiliations.csv`).
 - Concentration: share of revenue from the top 5, 10 and 20 groups.
+- Where two PPMS exports cover the same order dates, only the newer one is used for those
+  dates, so an order removed from PPMS, or a line edited there, since the older export
+  doesn't come back. A newer export missing more than a tenth of the older one's orders in
+  those dates is treated as filtered and replaces nothing. `reports-needed.md` says which
+  applies.
 - New vs returning: a group is new in the first fiscal year it appears in the export
   (so the first year of the export is all "new" and is not shown).
 - Turnaround: days from accepted to completed, per order. If 80% or more of orders go

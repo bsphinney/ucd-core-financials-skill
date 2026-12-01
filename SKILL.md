@@ -180,7 +180,7 @@ core's website in step 1; if that step was skipped, read the website now:
   copied exactly from the core's instrument-acknowledgment page.
 
 ```
-python run.py publications <folder>             # every lab; 15-30 minutes, cached
+python run.py publications <folder>             # every lab; 15-30 minutes, cached for the month
 python run.py publications <folder> --limit 20  # quick test on the 20 most recent labs
 ```
 
