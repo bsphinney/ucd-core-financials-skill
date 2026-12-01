@@ -81,8 +81,8 @@ The minimum useful set is:
 | GLIDE report | Aggie Enterprise | card, travel and freight |
 | GL and Subledger Detail (wide) | Aggie Enterprise | invoice lines with supplier names |
 
-With Claude in Chrome connected, offer to download the first two yourself (click-paths in the guide): the user
-logs in, you never type passwords, each download needs their OK. Else offer the guide's finance-staff email.
+**Check for Claude in Chrome before showing any manual steps.** If you have its browser tools (`mcp__claude-in-chrome__*`, possibly deferred), call `tabs_context_mcp` to see whether a browser is connected. Connected: offer to download the first two reports yourself (click-paths in the guide), and on a yes open the sites; the user logs in, you never type passwords, each download needs their OK.
+Not connected or no such tools: say in one line that Claude can do the downloads once the extension is set up (README, "Let Claude download the reports"; `/chrome` in Claude Code), then give the manual steps, or the guide's finance-staff email if they lack report access.
 
 ### 3. Check what arrived
 

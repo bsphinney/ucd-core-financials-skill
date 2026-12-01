@@ -136,7 +136,7 @@ backlog, seasonality, RCCI Tables 1 and 2, and the unbilled-order check.
 credentials*). Reports → Orders → **Order details report**. Set **startdate** to the first day
 you want, click **Run/refresh report**, wait for it to load, then click **Export** above the
 table. Pull the full history (from the first year you want to compare, ideally five or more
-years).
+years). With Claude in Chrome, Claude can do all of this once you have logged in yourself.
 
 **Export:** the download is a CSV named `export.csv`; the skill reads CSV or Excel. Keep these columns: `Order Number`, `Group`, `User`, `Fin Account`,
 `Service`, `Price`, `Date Ordered`, `Date Accepted`, `Date Completed`, `Invoiced - Y/N,`.
