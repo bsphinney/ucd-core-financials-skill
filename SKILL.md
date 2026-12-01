@@ -81,8 +81,8 @@ The minimum useful set is:
 | GLIDE report | Aggie Enterprise | card, travel and freight |
 | GL and Subledger Detail (wide) | Aggie Enterprise | invoice lines with supplier names |
 
-Many core directors do not have Aggie Enterprise reporting access. Offer the
-"Request to department finance staff" text from the guide, ready to paste into an email.
+With Claude in Chrome connected, offer to download the first two yourself (click-paths in the guide): the user
+logs in, you never type passwords, each download needs their OK. Else offer the guide's finance-staff email.
 
 ### 3. Check what arrived
 

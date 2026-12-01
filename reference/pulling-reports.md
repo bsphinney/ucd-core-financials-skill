@@ -132,10 +132,13 @@ only rows whose Report Type is `GL Expense`.
 the `Fin Account`. Feeds customer mix, concentration, new vs returning labs, turnaround,
 backlog, seasonality, RCCI Tables 1 and 2, and the unbilled-order check.
 
-**Where:** in PPMS, Reports → Order details. Include the `Fin Account` column and the
-full history (from the first year you want to compare, ideally five or more years).
+**Where:** log in at ppms.us/ucdavis (pick your core, then *Login with your UC Davis
+credentials*). Reports → Orders → **Order details report**. Set **startdate** to the first day
+you want, click **Run/refresh report**, wait for it to load, then click **Export** above the
+table. Pull the full history (from the first year you want to compare, ideally five or more
+years).
 
-**Export:** Excel. Keep these columns: `Order Number`, `Group`, `User`, `Fin Account`,
+**Export:** the download is a CSV named `export.csv`; the skill reads CSV or Excel. Keep these columns: `Order Number`, `Group`, `User`, `Fin Account`,
 `Service`, `Price`, `Date Ordered`, `Date Accepted`, `Date Completed`, `Invoiced - Y/N,`.
 
 **Common problems**

@@ -66,3 +66,12 @@ def test_skill_knows_how_to_update_itself():
     _, text = _front()
     assert "git -C <skill-dir> pull --ff-only" in text
     assert "releases/latest" in text
+
+
+def test_readme_explains_downloading_reports_with_chrome():
+    r = (SKILL_ROOT / "README.md").read_text()
+    assert "## Let Claude download the reports" in r
+    assert "chromewebstore.google.com/detail/claude/" in r and "claude --chrome" in r
+    assert "never\n   types passwords" in r or "never types passwords" in r
+    _, text = _front()
+    assert "Claude in Chrome" in text

@@ -58,6 +58,31 @@ first run.
 and upload it under Settings → Capabilities → Skills. Claude Code is the better fit: it
 works on the files on your own computer, and your exports stay there.
 
+## Let Claude download the reports (optional)
+
+With the Claude in Chrome extension, Claude Code downloads the two reports the skill needs
+for you: the **PPMS Order details** report and the **Aggie Enterprise GL Transaction
+Listing**. You log in; Claude does the clicking and files the downloads in your core's folder.
+
+1. **Install the extension** in Google Chrome (or Microsoft Edge):
+   [Claude in the Chrome Web Store](https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn).
+   Click **Add to Chrome**, then sign in to it with the same Claude account you use for Claude Code.
+2. **Connect it.** In the desktop app, nothing more is needed. In a terminal, start Claude Code
+   with `claude --chrome`, or type `/chrome` in a running session.
+3. **Ask:** *"Download the reports for our core."* Claude opens PPMS and Aggie Enterprise in
+   a Chrome window you can watch.
+4. **Log in yourself** when each sign-in page appears (UC Davis SSO and Duo). Claude never
+   types passwords or approves Duo. Tell it when you're in.
+5. **Click Allow** when Claude asks before a browser action or a download. Aggie Enterprise
+   takes several minutes to produce the GL listing; leave it running.
+
+You need your own PPMS and Aggie Enterprise report access; Claude sees only what your login
+can. Both downloads were tested in December 2026. The four optional Aggie Enterprise reports
+(PO spend, Department P&L, GLIDE, GL and Subledger Detail) add detail; Claude can try them the
+same way from the steps in [reference/pulling-reports.md](reference/pulling-reports.md), but
+those haven't been tested. No extension? Download the reports yourself with the same guide, or
+send your finance staff the email in it. ([More about Claude in Chrome](https://code.claude.com/docs/en/chrome).)
+
 ## Use
 
 Ask Claude something like *"Help me build financial reports for our core"* and it will
