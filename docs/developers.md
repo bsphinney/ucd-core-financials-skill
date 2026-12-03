@@ -1,0 +1,93 @@
+# For developers
+
+Most people never need this page: the [README](../README.md) covers using the skill by
+talking to Claude. This page is for people who want to run the steps by hand, build on the
+skill's outputs, or change the code.
+
+## Install from a terminal
+
+```bash
+git clone https://github.com/bsphinney/ucd-core-financials-skill ~/.claude/skills/ucd-core-financials
+pip install -r ~/.claude/skills/ucd-core-financials/requirements.txt
+```
+
+Update with `git -C ~/.claude/skills/ucd-core-financials pull`. Needs Python 3.10+ with
+pandas, openpyxl, xlrd, matplotlib, PyYAML and pypdf; missing packages are also installed on
+first run. To connect Claude in Chrome from a terminal, start Claude Code with
+`claude --chrome`, or type `/chrome` in a running session.
+
+## Run the steps yourself
+
+```bash
+python run.py init      my_core/   # writes core-config.yaml
+python run.py inventory my_core/   # what's here, what's missing
+python run.py affiliations my_core/ # guess customer types into affiliations.csv
+python run.py build     my_core/   # everything into my_core/out/
+python run.py publications my_core/ # customers' papers: does each name the core? (online)
+python run.py combine   a/out/benchmark.csv b/out/benchmark.csv --out comparison/
+```
+
+`python run.py build sample_data/example_core` builds the fictional "Example Core".
+
+## Paper check commands
+
+The later steps have Claude read papers, so the check is best run by asking Claude. By hand:
+
+1. **Settings.** Fill in `publications:` in `core-config.yaml`
+   ([reference/config.md](../reference/config.md)): `core_names`, `technique_terms`,
+   `other_facilities`, and optionally `core_staff` and `core_grants`.
+2. **Search.** `python run.py publications my_core/` searches Europe PMC and Crossref. The
+   first run takes 15–30 minutes, and searches are cached for the rest of the calendar month
+   (`--refresh` searches again now). Add `--limit 20` for a quick test on the 20 most recent labs.
+3. **Read the flagged papers.** `python run.py publications my_core/ --excerpts` fetches the
+   free full text of each paper that doesn't name the core and pulls out the passages that
+   say where the work was done. Claude reviews them
+   ([reference/paper-review.md](../reference/paper-review.md)), and a plain re-run puts the
+   verdicts into the workbook. Reviews are kept, so later runs only read new papers.
+4. **Check the credited papers** (needs `core_grants`):
+   `python run.py publications my_core/ --methods-check` reads every paper that credits the
+   core and asks whether its mass spec methods look like the core's own write-up
+   ([SKILL.md](../SKILL.md), step 9).
+
+Results go to `out/internal/publications.html` and `out/internal/publications.xlsx`.
+`python sample_data/paper_check_example.py` rebuilds the example page.
+
+## What goes online
+
+Only `run.py publications`: it sends PI and submitter names to Europe PMC's public search and
+PI names to Crossref's. `--excerpts` and `--methods-check` then download papers' free full
+text by PMID or DOI. `build` never goes online.
+
+`out/share/` and `benchmark.csv` hold no dollar amounts or names. `dashboard.html`,
+`out/internal/`, `usership.xlsx`, `facts.json` and `AGENTS.md` do.
+
+## Files other tools can rely on
+
+Other skills read this one's outputs (for example
+[ucd-core-impact](https://github.com/urikeshet/ucd-core-impact-skill)). These columns keep their
+names and meaning; new columns may be added beside them, and a rename or removal will be called
+out in the release notes.
+
+| File | Stable columns |
+|---|---|
+| `affiliations.csv` | `group`, `affiliation`, `institution`, `college`, `department`, `confirmed` |
+| `out/internal/data/orders.csv` | `order`, `group`, `user`, `service`, `price`, `ordered`, `accepted`, `completed`, `fy`, `is_revenue`, `affiliation`, `inactive` |
+| `out/internal/publications.xlsx` | the sheets "Names the core", "Core not named", "Can't check", "Names another facility" and "Not in PubMed", each with `Lab (PPMS group)`, `Matched author`, `Published`, `Title`, `Journal`, `PMID`, `PMCID`, `Link`, `Status` |
+| `core-config.yaml` | every key in [the config reference](../reference/config.md) |
+
+`group` never carries PPMS's "(Inactive) " prefix; `inactive` says so instead.
+
+`out/AGENTS.md` and `out/internal/data/` (every ledger line and order line) are what an AI
+agent reads to answer questions about the core.
+
+## How Claude uses the skill
+
+[SKILL.md](../SKILL.md) is the workflow Claude follows.
+
+## Tests
+
+```bash
+pip install -r requirements.txt pytest
+python -m pytest
+python sample_data/generate.py   # regenerate the fictional sample
+```

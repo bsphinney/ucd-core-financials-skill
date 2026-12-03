@@ -51,7 +51,7 @@ def test_pull_guide_covers_every_report_with_placeholders():
 def test_readme_credit_and_install():
     r = (SKILL_ROOT / "README.md").read_text()
     assert "Built by the UC Davis Proteomics Core (Brett Phinney)." in r
-    assert "~/.claude/skills/ucd-core-financials" in r and "ucd-core-financials.zip" in r
+    assert ".claude/skills/ucd-core-financials" in r and "ucd-core-financials.zip" in r
 
 
 def test_install_is_one_paste_into_claude_code():
@@ -60,6 +60,19 @@ def test_install_is_one_paste_into_claude_code():
     assert "> Install the Claude skill from https://github.com/bsphinney/ucd-core-financials-skill." in r
     assert "claude.com/download" in r
     assert 'Update the ucd-core-financials skill' in r
+
+
+def test_readme_is_for_non_programmers():
+    """The README is read by core directors: no commands to run by hand. Those live in docs/developers.md."""
+    r = (SKILL_ROOT / "README.md").read_text(encoding="utf-8")
+    for word in ["python ", "pip ", "git clone", "run.py", "```"]:
+        assert word not in r, word
+    for sentence in ["Help me build financial reports for our core.",
+                     "Check which of our customers' papers credit our core.",
+                     "## Questions you can ask afterwards"]:
+        assert sentence in r, sentence
+    d = (SKILL_ROOT / "docs" / "developers.md").read_text(encoding="utf-8")
+    assert "python run.py build" in d and "python -m pytest" in d
 
 
 def test_skill_knows_how_to_update_itself():
@@ -71,7 +84,7 @@ def test_skill_knows_how_to_update_itself():
 def test_readme_explains_downloading_reports_with_chrome():
     r = (SKILL_ROOT / "README.md").read_text()
     assert "## Let Claude download the reports" in r
-    assert "chromewebstore.google.com/detail/claude/" in r and "claude --chrome" in r
+    assert "chromewebstore.google.com/detail/claude/" in r and "/chrome" in r
     assert "never\n   types passwords" in r or "never types passwords" in r
     _, text = _front()
     assert "Claude in Chrome" in text
