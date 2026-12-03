@@ -153,7 +153,7 @@ def test_cli_publications_runs_with_offline_client(tmp_path, monkeypatch, capsys
     assert cli.main(["publications", str(folder), "--limit", "5"]) == 0
     assert (folder / "out" / "internal" / "publications.xlsx").exists()
     page = (folder / "out" / "internal" / "publications.html").read_text()
-    assert "Example Imaging Core" in page and "Imaging Core Facility" in page
+    assert "Example Core" in page and "Example Core Facility" in page
     out = capsys.readouterr().out
     assert "Follow up" in out and "publications.html" in out
 
@@ -541,14 +541,48 @@ def test_search_window_is_the_same_all_month_so_the_cache_is_reused():
     assert max(p["end"] for p in a) <= datetime(2026, 12, 31).date()
 
 
-def test_crossref_reports_searches_with_more_results_than_it_read(monkeypatch):
+def _cr_reply(monkeypatch, items, total=950):
     class R:
         def read(self):
-            return json.dumps({"message": {"total-results": 950, "items": []}}).encode()
+            return json.dumps({"message": {"total-results": total, "items": items}}).encode()
     monkeypatch.setattr(P.urllib.request, "urlopen", lambda *a, **k: R())
+
+
+def test_crossref_cut_off_only_when_the_last_results_read_still_had_both_authors(monkeypatch):
+    both = _cr_item("10.1/B", [("Kim", "Ana"), ("Lee", "Bo")])
+    other = [_cr_item(f"10.1/{i}", [("Kim", "Zed")]) for i in range(30)]
+    _cr_reply(monkeypatch, [both] + other)  # fuzzy search: more results than read, but the tail is unrelated
+    c = P.Crossref(pause=0)
+    c.search([("Kim", "Ana"), ("Lee", "Bo")], datetime(2024, 1, 1), datetime(2025, 1, 1))
+    assert c.truncated == []
+    _cr_reply(monkeypatch, other + [both])  # a paper by both right at the end: more were probably cut off
     c = P.Crossref(pause=0)
     c.search([("Kim", "Ana"), ("Lee", "Bo")], datetime(2024, 1, 1), datetime(2025, 1, 1))
     assert len(c.truncated) == 1
+    _cr_reply(monkeypatch, other + [both], total=31)  # everything was read
+    c = P.Crossref(pause=0)
+    c.search([("Kim", "Ana"), ("Lee", "Bo")], datetime(2024, 1, 1), datetime(2025, 1, 1))
+    assert c.truncated == []
+
+
+def test_crossref_waits_as_long_as_a_429_asks_and_names_the_tool(monkeypatch):
+    import core_financials
+    calls, waits = [], []
+
+    class R:
+        def read(self):
+            return json.dumps({"message": {"total-results": 0, "items": []}}).encode()
+
+    def urlopen(req, **k):
+        calls.append(req)
+        if len(calls) == 1:
+            raise P.urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {"Retry-After": "7"}, None)
+        return R()
+    monkeypatch.setattr(P.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(P.time, "sleep", waits.append)
+    P.Crossref(pause=0).search([("Kim", "Ana"), ("Lee", "Bo")], datetime(2024, 1, 1), datetime(2025, 1, 1))
+    assert len(calls) == 2 and 7 in waits
+    assert f"ucd-core-financials/{core_financials.__version__}" in calls[0].get_header("User-agent")
 
 
 

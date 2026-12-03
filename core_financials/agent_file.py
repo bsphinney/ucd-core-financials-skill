@@ -92,7 +92,8 @@ One row per PPMS order line, {n_orders:,} lines from {o_start} to {o_end}.
 
 - `price` is the line's charge. `is_revenue` is true once a line was accepted or completed; false
   lines are quotes that never went ahead, so leave them out of revenue.
-- `group` is the PI's lab; `user` the person who submitted. `affiliation` is the customer type
+- `group` is the PI's lab (`inactive` is true when PPMS has marked the lab inactive; the "(Inactive)" prefix
+  is taken off the name); `user` the person who submitted. `affiliation` is the customer type
   (UC Davis, Ext-UC = another UC campus, Ext-NP = non-profit, Ext-FP = industry, Unknown).
 - `ordered`, `accepted`, `completed` are dates; `fy` is the fiscal year of `ordered`.
 - `invoiced` says whether PPMS has billed the line.

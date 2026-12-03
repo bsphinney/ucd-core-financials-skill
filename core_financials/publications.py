@@ -11,12 +11,15 @@ import gzip
 import json
 import re
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
+
+from . import __version__
 
 NAMED = "Names the core"
 NOT_NAMED = "Core not named"
@@ -587,6 +590,7 @@ def write_workbook(rows, fu: pd.DataFrame, s: dict, path, verdicts: dict | None 
 class Crossref:
     """Crossref works by author name and publication window, with a JSON cache. No key needed."""
     API = "https://api.crossref.org/works"
+    TAIL = 20  # how many of the last results read are checked for a paper by every name
 
     def __init__(self, cache_path=None, pause=0.2, refresh=False):
         """refresh=True starts with no saved searches; the cache file is rewritten as the run goes."""
@@ -607,20 +611,24 @@ class Crossref:
                       "filter": f"from-pub-date:{start:%Y-%m-%d},until-pub-date:{end:%Y-%m-%d}",
                       "select": "DOI,type,title,container-title,issued,author"}
             req = urllib.request.Request(f"{self.API}?{urllib.parse.urlencode(params)}",
-                                         headers={"User-Agent": "ucd-core-financials"})
+                                         headers={"User-Agent": f"ucd-core-financials/{__version__}"})
             for attempt in range(4):
                 try:
                     d = json.loads(urllib.request.urlopen(req, timeout=60).read().decode())
                     break
-                except Exception:
+                except Exception as e:
                     if attempt == 3:
                         raise
-                    time.sleep(2 ** attempt * 3)
-            if int(d.get("message", {}).get("total-results") or 0) > rows:
-                self.truncated.append(key)  # more matches than were read: some of this pair's papers may be missed
+                    asked = (getattr(e, "headers", None) or {}).get("Retry-After") if getattr(e, "code", 0) == 429 else None
+                    time.sleep(min(int(asked), 120) if str(asked or "").isdigit() else 2 ** attempt * 3)
+            items = d.get("message", {}).get("items", [])
             want = {l.casefold() for l, _ in names}
-            self.cache[key] = [crossref_paper(i) for i in d.get("message", {}).get("items", [])
-                               if want <= {(a.get("family") or "").casefold() for a in i.get("author") or []}]
+            both = [want <= {(a.get("family") or "").casefold() for a in i.get("author") or []} for i in items]
+            # The author search is fuzzy, so there are nearly always more results than were read. Papers were
+            # probably cut off only if the least relevant results read still had every name as an author.
+            if int(d.get("message", {}).get("total-results") or 0) > len(items) and any(both[-self.TAIL:]):
+                self.truncated.append(key)
+            self.cache[key] = [crossref_paper(i) for i, ok in zip(items, both) if ok]
             time.sleep(self.pause)
         return self.cache[key]
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate made-up exports for a fictional core ("Example Imaging Core") in the real report layouts.
+"""Generate made-up exports for a fictional core ("Example Core") in the real report layouts.
 
 Every name, code and amount here is invented. Run: python sample_data/generate.py [out_dir]
 """
@@ -12,8 +12,8 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-DEPT, DEPT_DESC = "XIMG001", "Example Imaging Core"
-PROJECT, PROJECT_DESC = "AR09999901", "EXAMPLE IMAGING CORE"
+DEPT, DEPT_DESC = "XEXC001", "Example Core"
+PROJECT, PROJECT_DESC = "AR09999901", "EXAMPLE CORE"
 FUNDS = {"12100": "Sales and Services Rate Based", "16200": "Sales and Service Reserves",
          "13U00": "COFI University Common Funds"}
 
@@ -74,8 +74,8 @@ SYLL_A = ["Var", "Bel", "Cor", "Dal", "Est", "Fen", "Gor", "Hal", "Isk", "Jor", 
 SYLL_B = ["anth", "ewick", "orrow", "ishby", "aquin", "ondel", "ustry", "emoor", "arvel", "ilton"]
 FIRST = ["Ariel", "Bryn", "Cass", "Dara", "Emery", "Finn", "Gale", "Harper", "Indy", "Jules", "Kai", "Lane", "Morgan",
          "Noor", "Oakley", "Parker", "Quinn", "Reese", "Sage", "Tatum"]
-SERVICES = [("Confocal session (hour)", "Microscopy", 390), ("Light-sheet session (hour)", "Microscopy", 570),
-            ("Image analysis (hour)", "Analysis", 480), ("Sample preparation", "Prep", 240),
+SERVICES = [("Instrument A session (hour)", "Instrument time", 390), ("Instrument B session (hour)", "Instrument time", 570),
+            ("Data analysis (hour)", "Analysis", 480), ("Sample preparation", "Prep", 240),
             ("Training session", "Training", 900)]
 EXTERNAL_DOMAINS = ["ucla.edu", "berkeley.edu", "ucsf.edu", "stanford.edu", "uni-example.ac.uk", "acmebio.com",
                     "globex-therapeutics.com", "example.org"]
@@ -338,9 +338,9 @@ def order_rows(rng):
 
 
 CONFIG = """# Example configuration for the fictional sample core. Copy and edit for a real core.
-core_name: "Example Imaging Core"
-short_name: "Imaging Core"
-financial_department: "XIMG001"
+core_name: "Example Core"
+short_name: "Example Core"
+financial_department: "XEXC001"
 project: "AR09999901"
 funds:
   "12100": {label: "Revenue (12100)", role: operating}
@@ -353,8 +353,8 @@ assessment_note: null
 coa_overrides: {}
 
 publications:
-  core_names: ["Example Imaging Core", "Imaging Core Facility"]
-  technique_terms: ["confocal", "light-sheet", "super-resolution microscopy"]
+  core_names: ["Example Core", "Example Core Facility"]
+  technique_terms: ["example technique A", "example technique B"]
 """
 
 

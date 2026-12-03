@@ -1,6 +1,8 @@
 """PPMS (Stratocore) Order details report -> normalised orders frame."""
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 
 from .fiscal import fiscal_year
@@ -9,11 +11,16 @@ from .io_util import read_table
 ORDERS_SIG = {"Order Number", "Group", "Fin Account", "Price", "Date Ordered"}
 COMPLETE = 0.9  # share of an older export's orders a newer one must hold to replace it
 COLUMNS = ["order", "user", "group", "group_key", "fin_account", "service", "service_group", "unit_price", "qty",
-           "price", "invoiced", "ordered", "accepted", "completed", "assigned_to", "fy", "is_revenue"]
+           "price", "invoiced", "ordered", "accepted", "completed", "assigned_to", "fy", "is_revenue", "inactive"]
+_INACTIVE = re.compile(r"^\s*\(inactive\)\s*", re.I)  # PPMS puts this in front of a group it has switched off
+
+
+def clean_group(name) -> str:
+    return _INACTIVE.sub("", str(name or "")).strip()
 
 
 def group_key(name) -> str:
-    return " ".join(str(name or "").casefold().split())
+    return " ".join(clean_group(name).casefold().split())
 
 
 def _dates(s):
@@ -79,7 +86,8 @@ def load_orders(paths) -> pd.DataFrame:
             "order": df["Order Number"].map(lambda v: str(int(v)) if isinstance(v, float) and v.is_integer()
                                             else str(v).strip()),
             "user": _col(df, "User").fillna("").astype(str).str.strip(),
-            "group": df["Group"].fillna("").astype(str).str.strip(),
+            "group": df["Group"].fillna("").astype(str).map(clean_group),
+            "inactive": df["Group"].fillna("").astype(str).map(lambda g: bool(_INACTIVE.match(g))),
             "fin_account": df["Fin Account"].fillna("").astype(str).str.strip(),
             "service": _col(df, "Service Name").fillna("").astype(str).str.strip(),
             "service_group": _col(df, "Service Group").fillna("").astype(str).str.strip(),
@@ -110,6 +118,7 @@ def load_orders(paths) -> pd.DataFrame:
     # one display spelling per group: the most common one
     display = o.groupby("group_key")["group"].agg(lambda s: s.value_counts().index[0])
     o["group"] = o["group_key"].map(display)
+    o["inactive"] = o.groupby("group_key")["inactive"].transform("any")
     o["fy"] = o["ordered"].map(fiscal_year).astype(int)
     o["is_revenue"] = o["accepted"].notna() | o["completed"].notna()
     return o[COLUMNS].reset_index(drop=True)

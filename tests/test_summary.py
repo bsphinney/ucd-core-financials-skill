@@ -7,7 +7,7 @@ from conftest import SAMPLE
 def test_facts_have_sources(sample):
     facts = build_facts(sample["fin"], sample["use"], run_checks(sample["fin"], sample["use"], []), scan(SAMPLE),
                         sample["cfg"])
-    assert facts["core"] == "Example Imaging Core"
+    assert facts["core"] == "Example Core"
     assert len(facts["facts"]) >= 12
     for f in facts["facts"]:
         assert f["source"], f

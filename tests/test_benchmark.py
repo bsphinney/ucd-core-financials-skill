@@ -25,5 +25,5 @@ def test_combine_two_cores(sample, tmp_path):
     b = write_benchmark(sample["fin"], sample["use"], cfg2, tmp_path / "b.csv")
     combine_benchmarks([a, b], tmp_path / "compare.xlsx", tmp_path / "compare.png")
     wide = pd.read_excel(tmp_path / "compare.xlsx")
-    assert {"Example Imaging Core", "Second Example Core"} <= set(wide.columns)
+    assert {"Example Core", "Second Example Core"} <= set(wide.columns)
     assert (tmp_path / "compare.png").exists()

@@ -4,9 +4,9 @@
 
 | Field | Meaning | Example |
 |---|---|---|
-| `core_name` | Full name, used in titles and footers | `Example Imaging Core` |
-| `short_name` | Short name for the centre of the Sankey | `Imaging Core` |
-| `financial_department` | Aggie Enterprise Financial Department code | `XIMG001` |
+| `core_name` | Full name, used in titles and footers | `Example Core` |
+| `short_name` | Short name for the centre of the Sankey | `Example Core` |
+| `financial_department` | Aggie Enterprise Financial Department code | `XEXC001` |
 | `project` | Recharge project number (optional) | `AR09999901` |
 | `funds` | Funds to analyse, each with a label and a role | see below |
 | `personnel_prefixes` | Account prefixes treated as personnel; removed from the staff edition | `["50"]` |
@@ -55,7 +55,7 @@ Used only by `run.py publications`.
 | Key | Default | Meaning |
 |---|---|---|
 | `core_names` | `[core_name]` | Every name the core has gone by, and staff surnames people thank. A paper "names the core" if any appears in its record or full text. |
-| `other_facilities` | `[]` | Facilities offering similar services. A paper naming one of them and not this core is listed under "Names another facility" instead of being flagged. |
+| `other_facilities` | `[]` | Facilities offering similar services. A paper naming one of them and not this core is listed under "Names another facility" instead of being flagged. Use the facility's full name, or a director's surname with "lab" or "laboratory" ("Hammock lab"): a bare surname also matches unrelated authors and acknowledgments. |
 | `technique_terms` | none (required) | Words a methods section uses when your service was used. `*` is a wildcard: `"proteom*"`. |
 | `technique_also` | `[]` | Optional second list: a paper must also mention one of these. Separates, for example, proteomics (`["trypsin", "tryptic", "peptide*", "proteomic*"]`) from metabolomics when both use "mass spectrometry". |
 | `institution` | `"Davis"` | The matched author's affiliation must contain this, unless the PI and a submitter are both authors. |

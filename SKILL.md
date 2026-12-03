@@ -68,9 +68,9 @@ existing config.
 
 ### 2. Get the reports
 
-Show the user the matching sections of the [report-pulling guide](reference/pulling-reports.md),
-with `{DEPT}`, `{PROJECT}` and `{FUNDS}` replaced by the codes from `core-config.yaml`.
-The minimum useful set is:
+**The first two reports below are the standard set: get both, every time.** Never call the GL listing optional or build without it unless the user,
+told that there will be no money figures at all, says to go on. The rest add detail. Click-paths are in the [report-pulling guide](reference/pulling-reports.md);
+replace `{DEPT}`, `{PROJECT}` and `{FUNDS}` with the codes from `core-config.yaml`.
 
 | Report | System | Unlocks |
 |---|---|---|
@@ -81,7 +81,7 @@ The minimum useful set is:
 | GLIDE report | Aggie Enterprise | card, travel and freight |
 | GL and Subledger Detail (wide) | Aggie Enterprise | invoice lines with supplier names |
 
-**Check for Claude in Chrome before showing any manual steps.** If you have its browser tools (`mcp__claude-in-chrome__*`, possibly deferred), call `tabs_context_mcp` to see whether a browser is connected. Connected: offer to download the first two reports yourself (click-paths in the guide), and on a yes open the sites; the user logs in, you never type passwords, each download needs their OK.
+**Check for Claude in Chrome before showing any manual steps.** If you have its browser tools (`mcp__claude-in-chrome__*`, possibly deferred), call `tabs_context_mcp` to see whether a browser is connected. Connected: say you will download both reports now and, unless they object, open PPMS and Aggie Enterprise; the user logs in, you never type passwords, each download needs their OK. If a download fails or they lack access to one, say which report is still missing and what it costs them.
 Not connected or no such tools: say in one line that Claude can do the downloads once the extension is set up (README, "Let Claude download the reports"; `/chrome` in Claude Code), then give the manual steps, or the guide's finance-staff email if they lack report access.
 
 ### 3. Check what arrived
@@ -91,8 +91,8 @@ python run.py inventory <folder>
 ```
 
 Prints each file, the report it was recognised as, and the dates it covers. It also writes
-`out/reports-needed.md`, listing missing reports and missing months. Read it to the user
-and say plainly which sections will be skipped.
+`out/reports-needed.md`, listing missing reports and missing months. Read it to the user and say plainly which sections
+will be skipped. If either standard report is missing, go back to step 2 for it before building.
 
 ### 4. Customer affiliations (PPMS cores)
 
@@ -103,8 +103,8 @@ python run.py affiliations <folder>
 Guesses each lab group's affiliation (UC Davis, other UC, external non-profit, industry)
 from the PPMS `Fin Account` field into `affiliations.csv`. **Ask** the user to confirm the
 low- and medium-confidence rows: show them as a short table (group, guess, why) in
-batches of about 20, and write their answers back with `confirmed=Y`. UC Davis rows
-need a college and department for RCCI Table 2. Re-running keeps confirmed rows.
+batches of about 20, and write their answers back with `confirmed=Y`. UC Davis rows need a college and department for RCCI Table 2.
+`institution` starts as the billing email's domain; correct it with the row. Re-running keeps confirmed rows.
 
 ### 5. Build
 
@@ -131,7 +131,7 @@ Figure catalog and what each one answers: [figures](reference/figures.md).
 Tell the user, in this order:
 1. **Failed checks.** If `checks.md` lists any FAIL, say which figures are affected
    before anything else. Never present numbers from a failed check as settled.
-2. **What was skipped** and which report would add it.
+2. **What was skipped** and which report would add it. No GL Transaction Listing means no money figures at all (dashboard, follow-the-money, cost recovery): say so first, and offer to download it (step 2).
 3. **What to look at first**: open `dashboard.html`; for meetings with other cores,
    use only `share/` and `benchmark.csv`.
 4. **Findings worth acting on**: unbilled completed orders, months where the assessment
@@ -294,6 +294,6 @@ access from the sandbox; if it has none, say so and offer to run it in Claude Co
 
 ## Sample data
 
-`sample_data/example_core/` is a fictional "Example Imaging Core" with made-up numbers
+`sample_data/example_core/` is a fictional "Example Core" with made-up numbers
 and names. Use it to demonstrate the skill or to test a change:
 `python run.py build sample_data/example_core`.

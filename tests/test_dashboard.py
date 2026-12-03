@@ -42,7 +42,7 @@ def test_dashboard_self_contained(built):
 def test_dashboard_data_roundtrip(built, sample):
     d = _data(built[0])
     assert d["fin"]["kpis"]["net"] == pytest.approx(sample["fin"]["kpis"]["net"])
-    assert d["meta"]["core_name"] == "Example Imaging Core"
+    assert d["meta"]["core_name"] == "Example Core"
 
 
 def test_staff_edition_has_no_personnel_accounts(built, sample):

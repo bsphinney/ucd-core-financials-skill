@@ -52,3 +52,13 @@ def test_filtered_newer_export_does_not_hide_older_orders(tmp_path):
     new = write_orders(tmp_path / "new.xlsx", [order_row(i, "A", 10, d.format(1 + i % 8)) for i in (1, 9)] +
                        [order_row(99, "A", 5, "2025/03/01 10:00:00")])
     assert len(load_orders([old, new])) == 21
+
+
+def test_inactive_prefix_is_a_flag_not_part_of_the_group_name(tmp_path):
+    p = write_orders(tmp_path / "o.xlsx", [order_row(1, "Kim, Ana", 1, "2024/01/02 10:00:00"),
+                                           order_row(2, "(Inactive) Kim, Ana", 1, "2025/01/02 10:00:00"),
+                                           order_row(3, "Lee, Bo (Chemistry)", 1, "2025/01/02 10:00:00")])
+    o = load_orders([p])
+    assert sorted(o["group"].unique()) == ["Kim, Ana", "Lee, Bo (Chemistry)"]
+    assert o["group_key"].nunique() == 2
+    assert o.set_index("order")["inactive"].to_dict() == {"1": True, "2": True, "3": False}

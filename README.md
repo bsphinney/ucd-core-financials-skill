@@ -176,7 +176,7 @@ the tool never tries to get past their bot checks.
 
 ## Worked example
 
-`sample_data/example_core/` is a fictional "Example Imaging Core". Every number and name
+`sample_data/example_core/` is a fictional "Example Core". Every number and name
 in it is made up.
 
 ```bash
@@ -200,6 +200,35 @@ python run.py build sample_data/example_core
 - The staff edition removes individual salary and benefit accounts.
 - GLIDE cardholder and traveller names are never read.
 - Don't commit your own exports or outputs to a public repository.
+
+## Which report gives you what
+
+You don't need every report to start. Each one adds sections:
+
+| You provide | You get |
+|---|---|
+| PPMS Order details only | customer figures, RCCI usership tables, the unbilled-order check, the publications check |
+| GL Transaction Listing only | the financial dashboard and staff edition, "Follow the money", cost recovery, the forecast |
+| Both | all of it |
+
+With no GL Transaction Listing there are **no money figures at all**. The build lists what it
+skipped and which report would add it.
+
+## Files other tools can rely on
+
+Other skills read this one's outputs (for example
+[ucd-core-impact](https://github.com/urikeshet/ucd-core-impact-skill)). These columns keep their
+names and meaning; new columns may be added beside them, and a rename or removal will be called
+out in the release notes.
+
+| File | Stable columns |
+|---|---|
+| `affiliations.csv` | `group`, `affiliation`, `institution`, `college`, `department`, `confirmed` |
+| `out/internal/data/orders.csv` | `order`, `group`, `user`, `service`, `price`, `ordered`, `accepted`, `completed`, `fy`, `is_revenue`, `affiliation`, `inactive` |
+| `out/internal/publications.xlsx` | the sheets "Names the core", "Core not named", "Can't check", "Names another facility" and "Not in PubMed", each with `Lab (PPMS group)`, `Matched author`, `Published`, `Title`, `Journal`, `PMID`, `PMCID`, `Link`, `Status` |
+| `core-config.yaml` | every key in [the config reference](reference/config.md) |
+
+`group` never carries PPMS's "(Inactive) " prefix; `inactive` says so instead.
 
 ## Documentation
 

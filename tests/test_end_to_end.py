@@ -60,9 +60,9 @@ def test_init_proposes_funds_from_gl(tmp_path):
     assert main(["init", str(folder)]) == 0
     cfg = load_config(folder / "core-config.yaml")
     assert {"12100", "16200", "13U00"} <= set(cfg.funds)
-    assert cfg.financial_department == "XIMG001"
+    assert cfg.financial_department == "XEXC001"
     assert main(["init", str(folder)]) == 0  # second run must not overwrite
-    assert load_config(folder / "core-config.yaml").financial_department == "XIMG001"
+    assert load_config(folder / "core-config.yaml").financial_department == "XEXC001"
 
 
 def test_inventory_and_affiliations_commands(tmp_path, capsys):
@@ -93,7 +93,7 @@ def test_build_writes_an_agents_file_and_the_tables_it_points_to(tmp_path):
     out = folder / "out"
     text = (out / "AGENTS.md").read_text(encoding="utf-8")
     assert str(out / "AGENTS.md") in res["outputs"]
-    assert "Example Imaging Core" in text and "internal" in text.lower()
+    assert "Example Core" in text and "internal" in text.lower()
     named = set(re.findall(r"`([\w/.-]+\.(?:csv|json|md|xlsx|html))`", text))
     assert {"internal/data/ledger.csv", "internal/data/orders.csv", "internal/data/dashboard.json",
             "facts.json", "checks.md"} <= named

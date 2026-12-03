@@ -200,8 +200,8 @@ def _publications(folder: Path, limit=None, excerpts=False, methods_check=False,
         print(f"  {len(client.truncated)} searches had more than 1,000 results and were cut off (very common "
               "names); add a technique_also list to narrow them.")
     if getattr(cr, "truncated", None):
-        print(f"  {len(cr.truncated)} Crossref searches had more results than were read (very common names), so "
-              "some papers outside PubMed may be missing for those labs.")
+        print(f"  {len(cr.truncated)} Crossref searches were probably cut off (the last results read still had "
+              "both authors), so some papers outside PubMed may be missing for those labs.")
     if verdicts:
         ask = {k for k, v in verdicts.items() if str(v.get("action", "")).startswith("Ask")}
         print(f"  Full-text review: {len(verdicts)} papers reviewed; {len(ask)} to raise with the lab "

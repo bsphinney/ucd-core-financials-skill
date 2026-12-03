@@ -45,7 +45,7 @@ def test_reports_needed_lists_missing_po_and_gl_gap(tmp_path):
     text = reports_needed_md(scan(tmp_path), cfg)
     assert "PO spend report" in text
     assert "Mar-2025" in text
-    assert "XIMG001" in text
+    assert "XEXC001" in text
 
 
 def test_reports_needed_none_missing(tmp_path):
