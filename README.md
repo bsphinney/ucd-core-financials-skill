@@ -189,6 +189,14 @@ the tool never tries to get past their bot checks.
   settings and, after a paper check, hours of paper reviews. Don't put it in a temporary
   folder or a public repository.
 
+## Presentations
+
+- Cores Connect, 3 December 2026, "What a core can learn from its own exports":
+  [PDF](docs/presentations/2026-12-03_Cores_Connect_Who_Credits_the_Core.pdf) ·
+  [PowerPoint](docs/presentations/2026-12-03_Cores_Connect_Who_Credits_the_Core.pptx).
+  The financial figures are from a fictional core; the paper results are the UC Davis
+  Proteomics Core's own counts and percentages, with no lab names.
+
 ## More detail
 
 - [Pulling the reports](reference/pulling-reports.md): click-by-click steps for each report
