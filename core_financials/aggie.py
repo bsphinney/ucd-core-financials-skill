@@ -247,7 +247,7 @@ def _glide_expense_files(paths):
         # The key uses no person-name columns.
         key = [c for c in ["Journal Source", "Accounting Date", "GL Fund", "GL Natural Account",
                            "GL Natural Account Name", "Debit Amount", "Credit Amount"] if c in df.columns]
-        k = df[key].astype(str).agg("|".join, axis=1)
+        k = df[key].apply(lambda r: "|".join("" if pd.isna(v) else str(v) for v in r), axis=1)
         k = k + "#" + k.groupby(k).cumcount().astype(str)
         df = df[~k.isin(set().union(*seen))] if seen else df
         seen.append(set(k))

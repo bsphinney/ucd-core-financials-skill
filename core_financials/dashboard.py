@@ -15,10 +15,10 @@ VENDOR = [SKILL_ROOT / "assets" / "vendor" / n for n in
 
 MISSING = {
     "gl": "Add the GL Transaction Listing to see income, expenses, the campus assessment and the money flow.",
-    "po": "Add the PO spend report to see which companies were paid for each expense account.",
+    "po": "Add the PO spend report (UCD Comprehensive Spend Report) to see which companies were paid for each expense account.",
     "pnl": "Add the Department P&L (Balances tab) to see official fund balances.",
-    "glide": "Add the GLIDE report to see card, travel and freight spending.",
-    "purchases": "Add the PO spend report to see items purchased, sales tax, freight and price history.",
+    "glide": "Add the GLIDE report to see card, travel and freight spending and the vendors the cards were used at.",
+    "purchases": "Add the PO spend report (UCD Comprehensive Spend Report) to see items purchased, sales tax, freight and price history.",
     "ppms": "Add the PPMS Order details report to see customers, turnaround, backlog and unbilled orders.",
 }
 

@@ -110,3 +110,27 @@ def test_pdf_reader_is_a_listed_dependency():
 def test_version_matches_the_release():
     import core_financials
     assert core_financials.__version__ == "0.4.0"
+
+
+def test_each_new_feature_names_the_report_it_needs():
+    for name in ("SKILL.md", "README.md"):
+        t = (SKILL_ROOT / name).read_text(encoding="utf-8")
+        assert "UCD Comprehensive Spend Report" in t, name
+        assert "price history" in t and "payroll by pay cycle" in t.lower() and "card vendors" in t.lower(), name
+        assert "only the GL Transaction Listing" in t, name
+    g = (SKILL_ROOT / "reference" / "pulling-reports.md").read_text(encoding="utf-8")
+    po = g.split("## 3. PO spend report")[1].split("## 4.")[0]
+    for col in ["Item Qty", "Item UoM", "Item Unit Price", "Tax Amount", "PO Status", "Purchase Order",
+                "Purchase Category", "Supplier Item Number"]:
+        assert col in po, col
+    assert "price history" in po and "Click-path" in po and "not yet checked" in po
+    assert "checked December 2026" not in po
+    glide = g.split("## 5. GLIDE report")[1].split("## 6.")[0]
+    assert "people's names are not" in glide
+
+
+def test_missing_report_notes_say_which_report_unlocks_what():
+    from core_financials.dashboard import MISSING
+    from core_financials.inventory import ADDS
+    assert "Comprehensive Spend Report" in MISSING["purchases"] and "price history" in MISSING["purchases"]
+    assert "vendors" in MISSING["glide"] and "price history" in ADDS["po_spend"] and "vendors" in ADDS["glide"]

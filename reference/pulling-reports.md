@@ -95,8 +95,8 @@ Aggie Enterprise also runs live demo sessions.
 
 **What it gives:** every purchase order line with supplier, item and charge account.
 Feeds "companies paid" by account and fiscal year, supplier concentration, the PO
-vs GL comparison, the purchases table (goods, sales tax, freight) and the price history
-of each item. Optional.
+vs GL comparison. It is also the report that feeds **items purchased** (goods, sales tax,
+freight by fiscal year) and the **price history** of each item. Optional.
 
 **Filters:** Charge Financial Department = `{DEPT}`; PO Creation Date from the start of the
 GL range to today.
@@ -107,6 +107,18 @@ tables it also uses `Purchase Order`, `PO Status`, `PO Line Number`, `Purchase C
 `Supplier Item Number` (the catalog number; many exports leave it blank, and the price history then groups by
 item description), `Item Qty`, `Item UoM`, `Item Unit Price`, `Tax Amount` and `PO Line Amount`. Keep every
 status in the export: the skill leaves canceled purchase orders out of the purchases tables itself.
+
+**Click-path** (**not yet checked through Claude in Chrome**; follows the GL listing's steps, so
+the report's menu entry or filter names may differ slightly):
+1. Log in at aggieenterprise.ucdavis.edu → System Logins → Finance Log In → **UC Davis SSO**.
+2. Home page → **Tools** tab → **Reports and Analytics**.
+3. Search **Comprehensive Spend** and open **UCD Comprehensive Spend Report**.
+4. **Charge Financial Department:** open the list, *Search…*, type `{DEPT}`, select it, move it to
+   *Selected*, OK.
+5. **PO Creation Date From:** the first day of the GL range; **To:** today. Leave every other filter at *All*.
+6. Click the Excel icon above the report → Excel. The file has a title and parameter block above the
+   header row; the skill finds the header itself.
+If a name differs on screen, say so and fix this list.
 
 **Remember:** PO amounts are what was *ordered*. Multi-year service contracts are ordered
 up front, so a PO total can be far above what has posted to the GL.
@@ -127,7 +139,7 @@ flips the beginning balance for the bridge and says so.
 
 **What it gives:** card, travel and freight spending by category, and the vendors the cards
 were used at (the merchant column, `udfString4`, on lines whose Journal Source is Concur).
-Cardholder and traveller names are never read. Optional.
+Vendor (merchant) names are read; people's names are not: the cardholder and traveller columns are never read. Optional.
 
 **Filters:** Financial Department `{DEPT}`, the same date range as the GL. The skill keeps
 only rows whose Report Type is `GL Expense`.

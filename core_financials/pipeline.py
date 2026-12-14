@@ -70,7 +70,7 @@ def run_build(folder, out=None) -> dict:
         ag["purchases"] = aggie.purchases_summary(po)
         ag["price_history"] = aggie.price_history(po)
     else:
-        skipped.append({"section": "companies paid / supplier concentration", "reason": "no PO spend report"})
+        skipped.append({"section": "companies paid, supplier concentration, items purchased and price history", "reason": "no PO spend report"})
     if balances:
         ag["balances"], ag["balances_total"] = balances, aggie.balances_total(balances)
     else:
@@ -79,7 +79,7 @@ def run_build(folder, out=None) -> dict:
         ag["glide"] = aggie.glide_by_category(glide)
         ag["glide_vendors"] = aggie.glide_vendors(aggie.load_glide_vendors(by_kind["glide"]))
     else:
-        skipped.append({"section": "card, travel and freight", "reason": "no GLIDE report"})
+        skipped.append({"section": "card, travel and freight, card vendors", "reason": "no GLIDE report"})
 
     if gl is not None:
         ag["payroll_by_cycle"] = payroll_by_cycle(gl, cfg)

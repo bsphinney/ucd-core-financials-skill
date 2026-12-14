@@ -81,7 +81,9 @@ replace `{DEPT}`, `{PROJECT}` and `{FUNDS}` with the codes from `core-config.yam
 | GLIDE report | Aggie Enterprise | card, travel and freight; card vendors |
 | GL and Subledger Detail (wide) | Aggie Enterprise | invoice lines with supplier names |
 
-**Check for Claude in Chrome before showing any manual steps.** If you have its browser tools (`mcp__claude-in-chrome__*`, possibly deferred), call `tabs_context_mcp` to see whether a browser is connected. Connected: say you will download both reports now and, unless they object, open PPMS and Aggie Enterprise; the user logs in, you never type passwords, each download needs their OK. If a download fails or they lack access to one, say which report is still missing and what it costs them.
+Items purchased and price history need the UCD Comprehensive Spend Report (PO spend report). Payroll by pay cycle needs only the GL Transaction Listing, no extra report. Card vendors need the GLIDE report. When one is missing, `reports-needed.md` and the dashboard say which report to add.
+
+**Check for Claude in Chrome before showing any manual steps.** If you have its browser tools (`mcp__claude-in-chrome__*`, possibly deferred), call `tabs_context_mcp` to see whether a browser is connected. Connected: say you will download both reports now and, unless they object, open PPMS and Aggie Enterprise; the user logs in, you never type passwords, each download needs their OK. The spend report and GLIDE follow the same flow once the two standard reports are in (same rules; the spend-report click-path is not yet checked through the extension, so say so if it needs correcting). If a download fails or they lack access to one, say which report is still missing and what it costs them.
 Not connected or no such tools: say in one line that Claude can do the downloads once the extension is set up (README, "Let Claude download the reports"; `/chrome` in Claude Code), then give the manual steps, or the guide's finance-staff email if they lack report access.
 
 ### 3. Check what arrived

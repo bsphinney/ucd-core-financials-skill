@@ -79,3 +79,18 @@ def test_the_same_lines_pulled_twice_count_once(tmp_path):
 
 def test_no_files_gives_an_empty_table():
     assert A.glide_vendors(A.load_glide_vendors([])) == []
+
+
+def test_no_cardholder_value_reaches_any_output(tmp_path):
+    """Every value in the cardholder and traveller columns is unique here, so any leak shows up."""
+    holders = [f"Zq{n}Holder Surname{n}" for n in range(4)]
+    rows = [row(f"2025-08-0{n + 1}", 10.0 + n, f"MERCHANT {n}", holder=h) for n, h in enumerate(holders)]
+    for r, h in zip(rows, holders):
+        r.update({"udfString2": h + " trip", "udfString3": h, "PPM Comment": h + " purchase", "Description": h})
+    p = write_sheet(tmp_path / "g.xlsx", COLS, rows)
+    outs = [A.load_glide([p]).to_csv(), A.load_glide_vendors([p]).to_csv(), json.dumps(A.glide_vendors(
+        A.load_glide_vendors([p]))), json.dumps(A.glide_by_category(A.load_glide([p])))]
+    for text in outs:
+        for h in holders:
+            assert h.split()[0] not in text and h.split()[1] not in text
+        assert "Holder" not in text

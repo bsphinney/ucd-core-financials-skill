@@ -29,9 +29,9 @@ NAMES = {
 ADDS = {
     "gl": "the whole financial dashboard: income and expense, campus assessment, Sankey, per-$1 split, "
           "cost recovery, fund balance, forecast",
-    "po_spend": "which companies were paid, for each expense account, and supplier concentration",
+    "po_spend": "which companies were paid, for each expense account, supplier concentration, items purchased with sales tax and freight, and the price history of each item",
     "pnl_balances": "the official fund balances table and the bridge chart's beginning balance",
-    "glide": "card, travel and freight spending by category",
+    "glide": "card, travel and freight spending by category, and the vendors the cards were used at",
     "ppms_orders": "every usership figure, the RCCI tables, turnaround, backlog and the unbilled-orders check",
 }
 DATA_EXT = {".xlsx", ".xls", ".csv"}
