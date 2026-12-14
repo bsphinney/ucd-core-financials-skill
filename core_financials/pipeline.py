@@ -10,7 +10,7 @@ from .checks import run_checks, write_checks_md
 from .config import load_config
 from .dashboard import build_dashboard_data, write_dashboard
 from .figures import render_figures
-from .gl import classify, load_gl, load_subledger
+from .gl import classify, load_gl, load_subledger, payroll_by_cycle
 from .inventory import reports_needed_md, scan
 from .ppms import load_orders
 
@@ -67,6 +67,8 @@ def run_build(folder, out=None) -> dict:
         ag["suppliers_by_account"] = aggie.suppliers_by_account(po)
         ag["supplier_concentration"] = aggie.supplier_concentration(po, cfg)
         ag["po_vs_gl"] = aggie.po_vs_gl(po, gl) if gl is not None else []
+        ag["purchases"] = aggie.purchases_summary(po)
+        ag["price_history"] = aggie.price_history(po)
     else:
         skipped.append({"section": "companies paid / supplier concentration", "reason": "no PO spend report"})
     if balances:
@@ -75,8 +77,12 @@ def run_build(folder, out=None) -> dict:
         skipped.append({"section": "official fund balances", "reason": "no Department P&L"})
     if glide is not None and len(glide):
         ag["glide"] = aggie.glide_by_category(glide)
+        ag["glide_vendors"] = aggie.glide_vendors(aggie.load_glide_vendors(by_kind["glide"]))
     else:
         skipped.append({"section": "card, travel and freight", "reason": "no GLIDE report"})
+
+    if gl is not None:
+        ag["payroll_by_cycle"] = payroll_by_cycle(gl, cfg)
 
     use = orders = aff = None
     if by_kind.get("ppms_orders"):
@@ -113,7 +119,8 @@ def run_build(folder, out=None) -> dict:
         outputs.append(write_dashboard(build_dashboard_data(fin, use, ag, checks, cfg, staff), cfg, out / name))
     from .agent_file import write_agent_files
     outputs += write_agent_files(out, cfg, gl, orders, aff, fin,
-                                 build_dashboard_data(fin, use, ag, checks, cfg, False), skipped, subs=subs, per=per)
+                                 build_dashboard_data(fin, use, ag, checks, cfg, False), skipped, subs=subs, per=per,
+                                 purchases=aggie.purchase_lines(po) if po is not None and len(po) else None)
     figs = render_figures(fin, use, cfg, out, aggie=ag)
     outputs += [p for paths in figs.values() for p in paths]
     if use:

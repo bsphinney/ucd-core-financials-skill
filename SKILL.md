@@ -76,9 +76,9 @@ replace `{DEPT}`, `{PROJECT}` and `{FUNDS}` with the codes from `core-config.yam
 |---|---|---|
 | GL Transaction Listing (standard export) | Aggie Enterprise | every money section |
 | PPMS Order details | PPMS | customers, RCCI tables, unbilled check |
-| PO spend report | Aggie Enterprise | companies paid per account |
+| PO spend report | Aggie Enterprise | companies paid per account; items purchased, sales tax, freight, price history |
 | Department P&L (Balances tab) | department finance | official balances, bridge |
-| GLIDE report | Aggie Enterprise | card, travel and freight |
+| GLIDE report | Aggie Enterprise | card, travel and freight; card vendors |
 | GL and Subledger Detail (wide) | Aggie Enterprise | invoice lines with supplier names |
 
 **Check for Claude in Chrome before showing any manual steps.** If you have its browser tools (`mcp__claude-in-chrome__*`, possibly deferred), call `tabs_context_mcp` to see whether a browser is connected. Connected: say you will download both reports now and, unless they object, open PPMS and Aggie Enterprise; the user logs in, you never type passwords, each download needs their OK. If a download fails or they lack access to one, say which report is still missing and what it costs them.
@@ -117,7 +117,7 @@ Everything goes to `<folder>/out/`:
 | Output | Contains dollars or names? | Audience |
 |---|---|---|
 | `dashboard.html` | yes | director, department finance |
-| `dashboard_STAFF.html` | dollars, no personnel detail | core staff |
+| `dashboard_STAFF.html` | dollars, no personnel detail (no payroll by pay cycle) | core staff |
 | `share/*.png, *.svg` | no | other cores, Cores Connect, campus |
 | `benchmark.csv` | no | other cores (see step 8) |
 | `internal/*.png, *.svg`; `internal/submissions.xlsx` (with a CoreOmics export: submissions with no PPMS order, leads not proof; cost and revenue per sample) | yes | director |
@@ -264,10 +264,11 @@ How each is calculated: [calculations](reference/calculations.md).
 - Case-fold PI and group names before counting.
 - Customer type comes from the PPMS `Fin Account`, confirmed by the core.
 - Assessment wording is neutral unless the core supplies its own (`assessment_note`).
-- GLIDE output is category totals only; cardholder and traveller names are never read.
+- GLIDE output is category totals and card vendors (merchants on Concur lines); cardholder and traveller names are never read.
+- Payroll by pay cycle (monthly = salaried, biweekly = hourly) names a pay group, never a person: the ledger has no employee names, and cost per person needs a UCPath labor report. It is in the full dashboard and `internal/data/` only, never the staff edition or anything for other cores.
+- A price-history change over +100% or under -50% is flagged "check unit or pack size". Don't call it a price rise or drop until the order is checked: a different pack size looks the same.
 - Shareable outputs carry no dollar amounts and no lab or person names.
-- The forecast is a projection, needs at least 3 months of the year, and is always
-  shown as a range.
+- The forecast is a projection, needs at least 3 months of the year, and is always shown as a range.
 
 ## Things that surprise people
 
@@ -275,15 +276,12 @@ How each is calculated: [calculations](reference/calculations.md).
   Subledger Detail" export splits journals into invoice lines with supplier names. When
   both are present the standard one is the ledger and the wide one only adds supplier
   detail, so nothing is counted twice.
-- **The assessment posts a month late.** Campus charges February's assessment on 31 March
-  and names February in the journal. The newest month often has sales but no charge yet;
-  it is listed as "not yet charged", not as a mismatch.
-- **PPMS dates entered at billing.** Some cores create, accept and complete orders in one
-  sitting when they bill. Turnaround and backlog then cannot be measured; the dashboard
-  says so and explains what to change in PPMS.
-- **P&L vs GL.** The Department P&L classifies revenue its own way, so its totals differ
-  from the operating figures. It is used for the official balance and as the bridge's
-  starting point. UC sign convention there: negative = surplus.
+- **The assessment posts a month late.** Campus charges February's assessment on 31 March and names February in the journal.
+  The newest month often has sales but no charge yet; it is listed as "not yet charged", not as a mismatch.
+- **PPMS dates entered at billing.** Some cores create, accept and complete orders in one sitting when they bill.
+  Turnaround and backlog then cannot be measured; the dashboard says so and explains what to change in PPMS.
+- **P&L vs GL.** The Department P&L classifies revenue its own way, so its totals differ from the operating figures.
+  It is used for the official balance and as the bridge's starting point. UC sign convention there: negative = surplus.
 
 ## Running in claude.ai or Claude Desktop
 

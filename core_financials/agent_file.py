@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 LEDGER_COLS = ["date", "month", "fy", "fund", "fund_desc", "account", "account_desc", "role", "group", "amount",
-               "report_amount", "fixed", "journal_category", "journal_name", "supplier", "line_desc", "source_file"]
+               "report_amount", "fixed", "journal_category", "journal_name", "journal_source", "supplier", "line_desc", "source_file"]
 
 GUIDE = """# {core}: answering questions from this folder
 
@@ -123,6 +123,46 @@ given to one submission only, the closest in time.
   If a match looks wrong, say so and point there; don't re-match labs yourself.
 """
 
+PURCHASES = """
+## Purchases: `internal/data/purchases.csv` and `internal/data/price_history.csv`
+
+From the PO spend report. `internal/data/purchases.csv` has one row per purchase-order line ({n_lines:,} lines,
+{p_start} to {p_end}), canceled purchase orders left out: `created` (PO creation date), `po`, `status`,
+`supplier`, `item`, `catalog` (supplier item number; often blank), `category`, `qty`, `uom`, `unit_price`,
+`tax`, `line_total` (includes the tax), `freight` (true for freight, shipping and handling lines), `fund`
+and `account`. For "what did we pay for X", filter `item` (and `catalog` when it is filled in), not
+`supplier` alone, and report unit prices with their `uom`.
+
+`internal/data/price_history.csv` has one row per item and supplier: `times_ordered`, `total_qty`, `first_price`,
+`latest_price`, `pct_change`, `lowest`, `highest`, `last_ordered`. Items are grouped by catalog number
+when there is one, else by item description. Freight lines and lines with no unit price are left out.
+A `flag` of "check unit or pack size" means the price rose more than 100% or fell more than 50%: that is
+usually a different pack size or unit, not a price change. Say so, and don't report it as a price move
+until someone has checked the order.
+"""
+
+PAYROLL = """
+## Payroll by pay cycle: `internal/data/payroll_by_cycle.csv`
+
+One row per fiscal year and pay cycle, from UCPath payroll journals in the ledger (every expense line on
+a personnel account: {prefixes}). `cycle` is `monthly` (salaried staff), `biweekly` (hourly staff) or
+`other` (payroll-account lines whose journal name has no pay-cycle code, such as adjustments and manual
+journals). `wages`, `benefits` and `other` split `total` by the expense group of the account.
+Amounts are **net**: credits such as vacation usage reduce them.
+
+This is a pay group, not a person. The ledger carries no employee names, so never say what any person
+costs from this file. Cost per person needs a UCPath labor report. This table is in the full dashboard
+only, never the staff edition, and never goes on a slide for other cores.
+"""
+
+CARD_VENDORS = """
+## Card vendors: `internal/data/card_vendors.csv`
+
+From the Concur lines of the GLIDE report: per fiscal year and vendor, `charges` (debit lines), net
+`total` and `last` date. Vendor names are tidied (reference numbers and payment-processor prefixes removed). A Concur
+line with no merchant is listed as "(no merchant listed)". Cardholder names are never read.
+"""
+
 PER_SAMPLE = """
 ## Cost and revenue per sample: `internal/data/per_sample.csv`
 
@@ -176,12 +216,14 @@ def _orders(orders: pd.DataFrame, aff: dict | None) -> pd.DataFrame:
     return o.drop(columns=["group_key"])
 
 
-def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list, subs=None, per=None) -> list:
+def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list, subs=None, per=None,
+                      purchases=None) -> list:
     """Write internal/data/*.csv, internal/data/dashboard.json and AGENTS.md; return their paths."""
     out = Path(out)
     data = out / "internal" / "data"
     data.mkdir(parents=True, exist_ok=True)
-    for old in ("ledger.csv", "orders.csv", "submissions.csv", "per_sample.csv"):  # a table from an earlier build must not outlive its export
+    for old in ("ledger.csv", "orders.csv", "submissions.csv", "per_sample.csv", "purchases.csv",
+                "price_history.csv", "payroll_by_cycle.csv", "card_vendors.csv"):  # a table from an earlier build must not outlive its export
         (data / old).unlink(missing_ok=True)
     paths, rows, ledger_md, orders_md, ends = [], "", "", "", []
     (data / "dashboard.json").write_text(json.dumps(dash, indent=1, default=str), encoding="utf-8")
@@ -227,6 +269,28 @@ def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list,
             other=", ".join(sub["other_services"]) or "none set, so every service counts",
             share=(f"set to {sub['cost_share']:.0%} in core-config.yaml" if sub["cost_share"] is not None
                    else "its share of PPMS revenue that year"))
+    ag = (dash or {}).get("aggie") or {}
+    if purchases is not None and len(purchases):
+        purchases.to_csv(data / "purchases.csv", index=False, encoding="utf-8")
+        paths.append(data / "purchases.csv")
+        rows += "| What was bought, from whom, sales tax and freight | `internal/data/purchases.csv` |\n"
+        subs_md += PURCHASES.format(n_lines=len(purchases), p_start=purchases["created"].min(),
+                                    p_end=purchases["created"].max())
+    if ag.get("price_history"):
+        pd.DataFrame(ag["price_history"]).to_csv(data / "price_history.csv", index=False, encoding="utf-8")
+        paths.append(data / "price_history.csv")
+        rows += "| What we paid for an item, and how its price changed | `internal/data/price_history.csv` |\n"
+    if ag.get("payroll_by_cycle"):
+        pd.DataFrame(ag["payroll_by_cycle"]).drop(columns=["label"]).to_csv(
+            data / "payroll_by_cycle.csv", index=False, encoding="utf-8")
+        paths.append(data / "payroll_by_cycle.csv")
+        rows += "| Payroll by pay cycle (monthly, biweekly), wages and benefits | `internal/data/payroll_by_cycle.csv` |\n"
+        subs_md += PAYROLL.format(prefixes=", ".join(cfg.personnel_prefixes))
+    if ag.get("glide_vendors"):
+        pd.DataFrame(ag["glide_vendors"]).to_csv(data / "card_vendors.csv", index=False, encoding="utf-8")
+        paths.append(data / "card_vendors.csv")
+        rows += "| Which vendors the cards were used at | `internal/data/card_vendors.csv` |\n"
+        subs_md += CARD_VENDORS
     complete = ", ".join(f"FY{f}" for f in (fin or {}).get("complete_fys", [])) or "none yet"
     skip = ""
     if skipped:

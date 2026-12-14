@@ -265,10 +265,40 @@ const sG=section("glide","Card, travel and freight spending","From the GLIDE rep
 if(A.glide&&A.glide.length){new Chart(canvas(sG,"short"),{type:"bar",data:{labels:A.glide.map(r=>r.category),datasets:[{label:"Spend",data:A.glide.map(r=>r.amount),backgroundColor:PAL[4],borderRadius:3}]},options:{indexAxis:"y",maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>usd(c.raw)}}},scales:{x:moneyAxis(),y:{grid:{display:false}}}}});}
 else missing(sG,"glide");
 
+if(A.glide_vendors&&A.glide_vendors.length){
+  const CFv=(F&&F.complete_fys)||[], fysV=[...new Set(A.glide_vendors.map(r=>r.fy))].sort((a,b)=>b-a);
+  const box=el("div",null,`<h4>Card vendors</h4><p class="note">From the Concur card and expense-report lines of the GLIDE report. Charges counts debit lines; the total is net of credits. Cardholder names are not read.</p><label class="note">Fiscal year <select id="vend-fy">${fysV.map(f=>`<option value="${f}">${fyLabel(f,CFv)}</option>`).join("")}</select></label><div id="vend-tbl" style="overflow-x:auto"></div>`);
+  sG.appendChild(box);
+  const drawV=()=>{const fy=Number(document.getElementById("vend-fy").value);const rows=A.glide_vendors.filter(r=>r.fy===fy);
+    document.getElementById("vend-tbl").innerHTML=`<table><tr><th>Vendor</th><th class="num">Charges</th><th class="num">Total</th><th>Last charge</th></tr>`+rows.slice(0,40).map(r=>`<tr><td>${esc(r.vendor)}</td><td class="num">${r.charges}</td><td class="num">${usd(r.total)}</td><td>${esc(r.last)}</td></tr>`).join("")+`</table>`+(rows.length>40?`<p class="note">Largest 40 of ${rows.length} vendors. All of them are in internal/data/card_vendors.csv.</p>`:"");};
+  document.getElementById("vend-fy").addEventListener("change",drawV);drawV();
+}
+
 const sSup=section("suppliers","Supplier concentration","Share of non-personnel PO spend going to the largest suppliers (PO-committed amounts).");
 const scn=A.supplier_concentration;
 if(scn&&scn.top&&scn.top.length){sSup.appendChild(el("div",null,`<table><tr><th>Supplier</th><th class="num">Share</th></tr>`+scn.top.map(t=>`<tr><td>${esc(t.supplier)}</td><td class="num">${pct(t.share,1)}</td></tr>`).join("")+`</table><p class="note">Top ${scn.top.length} of ${scn.n_suppliers} suppliers = ${pct(scn.top_n_share)} of spend.</p>`));}
 else missing(sSup,"po");
+
+const sPur=section("purchases","Purchases","From the PO spend report; canceled purchase orders are left out. The amount on each order line includes its sales tax, so goods + sales tax + freight = total.");
+if(A.purchases&&A.purchases.length){
+  const CFp=(F&&F.complete_fys)||[];
+  sPur.appendChild(el("div",{style:"overflow-x:auto"},`<table><tr><th>Fiscal year</th><th class="num">Order lines</th><th class="num">Goods</th><th class="num">Sales tax</th><th class="num">Tax as % of goods</th><th class="num">Freight and shipping</th><th class="num">Total</th></tr>`+A.purchases.map(r=>`<tr><td>${fyLabel(r.fy,CFp)}</td><td class="num">${r.lines}</td><td class="num">${usd(r.goods)}</td><td class="num">${usd(r.tax)}</td><td class="num">${pct(r.tax_pct_of_goods,1)}</td><td class="num">${usd(r.freight)}</td><td class="num">${usd(r.total)}</td></tr>`).join("")+`</table><p class="note">A freight line is one whose item description or purchase category mentions freight, shipping or handling. Fiscal years marked partial are not comparable with full years.</p>`));
+  const ph=A.price_history||[];
+  if(ph.length){
+    const box=el("div",null,`<h4>What did we pay for an item?</h4><p class="note">One row per item and supplier (catalog number when the export has one, else the item description). Freight lines and lines with no unit price are left out. A price change over +100% or under -50% is flagged because a different pack size or unit looks like a price change; check the order before relying on it.</p><input class="filter" id="ph-q" placeholder="Search item, catalog number or supplier…"><div id="ph-tbl" style="overflow-x:auto"></div>`);
+    sPur.appendChild(box);
+    const draw=()=>{const q=document.getElementById("ph-q").value.trim().toLowerCase();
+      const rows=ph.filter(r=>!q||(r.item+" "+r.catalog+" "+r.supplier).toLowerCase().includes(q));
+      document.getElementById("ph-tbl").innerHTML=`<table><tr><th>Item</th><th>Catalog no.</th><th>Supplier</th><th>Unit</th><th class="num">Times ordered</th><th class="num">Total qty</th><th class="num">First price</th><th class="num">Latest price</th><th class="num">Change</th><th class="num">Lowest</th><th class="num">Highest</th><th>Last ordered</th><th></th></tr>`+rows.slice(0,200).map(r=>`<tr><td>${esc(r.item)}</td><td>${esc(r.catalog)}</td><td>${esc(r.supplier)}</td><td>${esc(r.uom)}</td><td class="num">${r.times_ordered}</td><td class="num">${r.total_qty.toLocaleString(undefined,{maximumFractionDigits:2})}</td><td class="num">$${r.first_price.toFixed(2)}</td><td class="num">$${r.latest_price.toFixed(2)}</td><td class="num">${r.times_ordered>1?(r.pct_change>0?"+":"")+r.pct_change.toFixed(0)+"%":"—"}</td><td class="num">$${r.lowest.toFixed(2)}</td><td class="num">$${r.highest.toFixed(2)}</td><td>${esc(r.last_ordered)}</td><td>${r.flag?`<span class="neg">${esc(r.flag)}</span>`:""}</td></tr>`).join("")+`</table><p class="note">${rows.length} item${rows.length===1?"":"s"}${rows.length>200?"; showing the first 200, search to narrow":""}.</p>`;};
+    document.getElementById("ph-q").addEventListener("input",draw);draw();
+  }
+} else missing(sPur,"purchases");
+
+if(A.payroll_by_cycle&&A.payroll_by_cycle.length){
+  const CFy=(F&&F.complete_fys)||[];
+  const sPay=section("payroll","Payroll by pay cycle","From the UCPath payroll journals in the GL Transaction Listing. Amounts are net: credits such as vacation usage reduce them. <strong>This shows a pay group, not a named person.</strong> The ledger carries no employee names; cost per person needs a UCPath labor report.");
+  sPay.appendChild(el("div",{style:"overflow-x:auto"},`<table><tr><th>Fiscal year</th><th>Pay cycle</th><th class="num">Wages</th><th class="num">Benefits</th><th class="num">Other personnel</th><th class="num">Total</th></tr>`+A.payroll_by_cycle.map(r=>`<tr><td>${fyLabel(r.fy,CFy)}</td><td>${esc(r.label)}</td><td class="num">${usd(r.wages)}</td><td class="num">${usd(r.benefits)}</td><td class="num">${usd(r.other)}</td><td class="num">${usd(r.total)}</td></tr>`).join("")+`</table><p class="note">Monthly payroll is salaried staff and biweekly is hourly staff, read from the pay-cycle code in the journal name. Lines whose journal name has no such code (adjustments, manual journals) are under "Other payroll journals and adjustments". This section is not in the staff edition.</p>`));
+}
 
 /* ---------- usership ---------- */
 if(U){

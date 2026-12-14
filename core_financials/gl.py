@@ -1,6 +1,7 @@
 """Aggie Enterprise GL Transaction Listing: load (34-col 'page' or 58-col wide) and classify."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -13,14 +14,14 @@ WIDE_SIG = {"Fund", "Account", "JE Accounting Date", "Accounted Net"}
 
 PAGE_MAP = {"Fund": "fund", "Fund Description": "fund_desc", "Account": "account",
             "Account Description": "account_desc", "Journal Category": "journal_category",
-            "Journal Name": "journal_name", "Accounting Period": "period", "Journal Accounting Date": "date",
+            "Journal Name": "journal_name", "Journal Source": "journal_source", "Accounting Period": "period", "Journal Accounting Date": "date",
             "Actuals": "amount", "Journal Line Description": "line_desc"}
 WIDE_MAP = {"Fund": "fund", "Fund Description": "fund_desc", "Account": "account",
             "Account Description": "account_desc", "JE Category": "journal_category", "JE Name": "journal_name",
-            "JE Accounting Period": "period", "JE Accounting Date": "date", "Accounted Net": "amount",
+            "JE Source": "journal_source", "JE Accounting Period": "period", "JE Accounting Date": "date", "Accounted Net": "amount",
             "Supplier/Customer Name": "supplier", "Transaction Line Description": "line_desc"}
-COLUMNS = ["fund", "fund_desc", "account", "account_desc", "journal_category", "journal_name", "period", "date",
-           "amount", "supplier", "line_desc", "source_file", "layout"]
+COLUMNS = ["fund", "fund_desc", "account", "account_desc", "journal_category", "journal_name", "journal_source", "period",
+           "date", "amount", "supplier", "line_desc", "source_file", "layout"]
 
 
 def _normalise(df: pd.DataFrame, mapping: dict, layout: str, source: str) -> pd.DataFrame:
@@ -30,7 +31,8 @@ def _normalise(df: pd.DataFrame, mapping: dict, layout: str, source: str) -> pd.
             out[col] = ""
     out["fund"] = out["fund"].map(norm_code)
     out["account"] = out["account"].map(norm_code)
-    for col in ["fund_desc", "account_desc", "journal_category", "journal_name", "period", "supplier", "line_desc"]:
+    for col in ["fund_desc", "account_desc", "journal_category", "journal_name", "journal_source", "period",
+                "supplier", "line_desc"]:
         out[col] = out[col].fillna("").astype(str).str.strip()
     out["date"] = pd.to_datetime(out["date"], errors="coerce")
     out["amount"] = pd.to_numeric(out["amount"], errors="coerce").fillna(0.0).astype(float)
@@ -157,3 +159,51 @@ def classify(gl: pd.DataFrame, cfg) -> pd.DataFrame:
         for a, r in zip(gl["account"], gl["role"])
     ]
     return gl
+
+
+# ---------------------------------------------------------------- payroll by pay cycle
+# UCPath journal names carry the pay date and a pay-cycle code after it, e.g. ..._240106B2X_...
+# (B = biweekly, hourly staff; M = monthly, salaried).
+PAY_CYCLE_RE = re.compile(r"_(\d{6})([BM])[0-9A-Z]{2}_")
+CYCLE_LABELS = {"monthly": "Monthly payroll (salaried)", "biweekly": "Biweekly payroll (hourly)",
+                "other": "Other payroll journals and adjustments"}
+
+
+def pay_cycle(journal_name, journal_source="") -> str:
+    """'monthly', 'biweekly' or 'other' for one ledger line's journal."""
+    source = "" if journal_source is None or (isinstance(journal_source, float) and pd.isna(journal_source)) \
+        else str(journal_source)
+    if source.strip() and "ucpath" not in source.lower():
+        return "other"
+    m = PAY_CYCLE_RE.search("" if journal_name is None else str(journal_name))
+    return {"B": "biweekly", "M": "monthly"}[m.group(2)] if m else "other"
+
+
+def payroll_by_cycle(gl: pd.DataFrame, cfg) -> list:
+    """Payroll expense per fiscal year and pay cycle, split into wages, benefits and other personnel.
+
+    Every expense line on a personnel account counts. Amounts are net, so credits (vacation usage,
+    reversals) reduce the total. This identifies a pay group, not a person: the ledger has no names."""
+    if gl is None or not len(gl):
+        return []
+    pre = tuple(cfg.personnel_prefixes)
+    p = gl[(gl["role"] == "expense") & gl["account"].str.startswith(pre)].copy()
+    if p.empty:
+        return []
+    names = [g["name"] for g in cfg.coa["expense_groups"] if g.get("personnel")]
+    benefits = {n for n in names if "benefit" in n.lower()}
+    wages = {n for n in names if "salar" in n.lower() or "wage" in n.lower()}
+    src = p["journal_source"] if "journal_source" in p else [""] * len(p)
+    p["cycle"] = [pay_cycle(n, s) for n, s in zip(p["journal_name"], src)]
+    p["kind"] = ["benefits" if g in benefits else "wages" if g in wages else "other" for g in p["group"]]
+    rows = []
+    for fy in sorted(p["fy"].unique()):
+        for cycle in CYCLE_LABELS:
+            sub = p[(p["fy"] == fy) & (p["cycle"] == cycle)]
+            if sub.empty:
+                continue
+            by = sub.groupby("kind")["amount"].sum()
+            rows.append({"fy": int(fy), "cycle": cycle, "label": CYCLE_LABELS[cycle], "lines": int(len(sub)),
+                         "wages": float(by.get("wages", 0.0)), "benefits": float(by.get("benefits", 0.0)),
+                         "other": float(by.get("other", 0.0)), "total": float(sub["amount"].sum())})
+    return rows

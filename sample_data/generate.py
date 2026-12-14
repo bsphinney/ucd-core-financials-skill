@@ -39,17 +39,17 @@ WIDE_COLS = ['Entity', 'Entity Description', 'Fund', 'Fund Description', 'Financ
              'Supplier/Customer Name', 'Supplier/Customer Number']
 PO_COLS = ['Purchase Order', 'Purchase Order Description', 'PO Status', 'Buyer', 'PO Creation Date', 'PO End Date',
            'Supplier Number', 'Supplier Name', 'Supplier Site Name', 'Payee Name', 'Purchase Category',
-           'Item Description', 'Item Number', 'PO Amount', 'PO Line Number', 'Item Qty', 'Item UoM',
+           'Item Description', 'Item Number', 'Supplier Item Number', 'PO Amount', 'PO Line Number', 'Item Qty', 'Item UoM',
            'Item Unit Price', 'Item Extended Price', 'Tax Amount', 'PO Line Amount', 'PO Line Spend Amount to Date',
            'PO Line Distribution Number', 'PO Line Distribution Amount', 'PO Line Distribution Spend Amount to Date',
            'Charge Entity', 'Charge Fund', 'Charge Financial Department', 'Charge Account', 'Charge Purpose',
-           'Charge Program', 'Charge Project']
+           'Charge Program', 'Charge Project', 'Requester']
 PNL_COLS = ['Financial Department', 'Fund', 'Project Description', 'Sum of 3XXXXX-Beginning Balance',
             'Sum of 4XXXXX-All Revenue', 'Sum of 5XXXXX-All Expenses', 'Sum of Ending Balance (3X + 4X + 5X + 8X)']
 GLIDE_COLS = ['Report Type', 'Journal Source', 'External System Identifier', 'ERP Creation Date', 'Accounting Date',
               'Transaction Status', 'GL Entity', 'GL Fund', 'GL Fund Name', 'GL Financial Department',
               'GL Natural Account', 'GL Natural Account Name', 'GL Project', 'PPM Comment', 'Debit Amount',
-              'Credit Amount', 'Description', 'udfString1', 'udfString2']
+              'Credit Amount', 'Description', 'udfString1', 'udfString2', 'udfString3', 'udfString4']
 ORDER_COLS = ['Order Number', 'User', 'Group', 'Fin Account', 'Service Name', 'Service Group', 'Project Name',
               'Unit price', 'Quantity ordered', 'Price', 'Invoiced - Y/N,', 'Date Ordered', 'Date Accepted',
               'Date Completed', 'Assigned to', 'Additional Info-attached manifest']
@@ -63,6 +63,7 @@ ACCOUNTS = {
     "522400": "Lab Supplies and Accessories", "522401": "Lab Chemicals and Gases", "530102": "Outside Purchased Services",
     "532302": "Repairs and Maintenance", "525900": "Capital Expense Equipment", "539000": "Freight and Shipping",
     "540100": "Travel - Domestic", "300001": "Net Position Department Share",
+    "508301": "Vacation Usage Credit",
 }
 SUPPLIERS = {"522400": ["NORTHWIND SCIENTIFIC LLC", "FABRIKAM LABWARE INC"],
              "522401": ["TAILSPIN GASES CO"], "530102": ["LITWARE ANALYTICS SERVICES"],
@@ -112,10 +113,15 @@ def make_gl(rng):
     rows = []
     seq = [100000]
 
-    def add(fund, acct, date, amount, cat, jname=None, supplier="", line=""):
+    def add(fund, acct, date, amount, cat, jname=None, supplier="", line="", source=""):
         seq[0] += 1
         rows.append({"fund": fund, "account": acct, "date": date, "amount": round(amount, 2), "category": cat,
-                     "journal": jname or f"{cat} {seq[0]}", "supplier": supplier, "line": line, "seq": seq[0]})
+                     "journal": jname or f"{cat} {seq[0]}", "supplier": supplier, "line": line, "seq": seq[0],
+                     "source": source or cat})
+
+    def ucpath(date, code):
+        """A payroll journal name in the UCPath style: pay date, then M (monthly) or B (biweekly) cycle code."""
+        return f"3716_{date:%y%m%d}{code}_00003294_EXPENSE_3110_{date:%Y%m%d}200605324 UCD Recharge"
 
     for y, m in _months((2024, 1), (2026, 9)):
         d = lambda day: datetime(y, m, day)  # noqa: E731
@@ -136,11 +142,16 @@ def make_gl(rng):
             add("12100", "300001", d(1), -rng.uniform(15000, 30000), "Carry Forward", jname="ANNUAL CARRY FORWARD")
             add("16200", "300001", d(1), -rng.uniform(70000, 90000), "Carry Forward", jname="ANNUAL CARRY FORWARD")
         sal = 34000 if _fy(d(1)) < 2026 else 36500
-        add("12100", "500100", d(28), sal + rng.uniform(-500, 500), "Payroll")
-        add("13U00", "500100", d(28), 6000.0, "Payroll")
-        add("12100", "501000", d(28), rng.uniform(1500, 3000), "Payroll")
-        add("12100", "508000", d(28), rng.uniform(11000, 13000), "Payroll")
-        add("13U00", "508000", d(28), 2100.0, "Payroll")
+        pay = dict(cat="Payroll", source="UCD UCPath")
+        add("12100", "500100", d(28), sal + rng.uniform(-500, 500), jname=ucpath(d(28), "M0X"), **pay)
+        add("13U00", "500100", d(28), 6000.0, jname=ucpath(d(28), "M0X"), **pay)
+        add("12100", "501000", d(28), rng.uniform(1500, 3000), jname=ucpath(d(14), "B2X"), **pay)
+        add("12100", "508000", d(28), rng.uniform(11000, 13000), jname=ucpath(d(28), "M0X"), **pay)
+        add("13U00", "508000", d(28), 2100.0, jname=ucpath(d(28), "M0X"), **pay)
+        add("12100", "508000", d(14), 410.0, jname=ucpath(d(14), "B2X"), **pay)       # benefits on hourly pay
+        add("12100", "508301", d(28), -325.0, jname=ucpath(d(28), "M0Y"), **pay)      # vacation usage credit
+        if m == 3:   # a one-off adjustment whose journal name has no pay-cycle code
+            add("12100", "500100", d(30), 1250.0, "Payroll", jname="Payroll correction", source="Spreadsheet")
         for acct, lo, hi, n in [("522400", 1200, 3500, 3), ("522401", 400, 1500, 2), ("530102", 500, 2500, 1),
                                 ("539000", 80, 400, 1), ("540100", 0, 1200, 1)]:
             for _ in range(n):
@@ -175,7 +186,7 @@ def gl_page_rows(gl):
             "Purpose Description": "Instruction Dept Research", "Program": "000",
             "Program Description": "Default Program Value", "Project": PROJECT, "Project Description": PROJECT_DESC,
             "Activity": "000000", "Activity Description": "Default Activity Value", "Document Type": "Journal",
-            "Accounting Sequence Number": str(r["seq"]), "Journal Source": r["category"],
+            "Accounting Sequence Number": str(r["seq"]), "Journal Source": r["source"],
             "Journal Category": r["category"], "Journal Batch Name": f"Batch {r['seq']}",
             "Journal Name": r["journal"], "Journal Line Description": r["line"] or "Journal Import Created",
             "Accounting Period": r["date"].strftime("%b-%y"), "Journal Accounting Date": r["date"],
@@ -195,13 +206,68 @@ def gl_wide_rows(gl):
             "Fund Description": FUNDS[r["fund"]], "Financial Department": DEPT,
             "Financial Department Description": DEPT_DESC, "Parent A Account": "52000A-Supplies and Services",
             "Account": r["account"], "Account Description": ACCOUNTS[r["account"]], "Project": PROJECT,
-            "Project Description": PROJECT_DESC, "JE Source": r["category"], "JE Category": r["category"],
+            "Project Description": PROJECT_DESC, "JE Source": r["source"], "JE Category": r["category"],
             "JE Name": r["journal"], "JE Accounting Period": "Mar-25", "JE Accounting Date": r["date"],
             "JE Type": "A", "JE Status": "Posted", "Accounted Dr ": max(r["amount"], 0),
             "Accounted Cr ": max(-r["amount"], 0), "Accounted Net": r["amount"],
             "JE Line Description": r["line"], "Transaction Line Description": r["line"],
             "Supplier/Customer Name": r["supplier"], "PO Number": f"UCDPO{r['seq']:08d}" if r["supplier"] else ""})
     return out
+
+
+TAX_RATE = 0.0775
+
+
+def _line(po, status, created, supplier, item, price, qty, acct, catalog="", uom="EA", category="",
+          taxable=True, fund="12100"):
+    """One invented order line in the export's layout: the line amount includes its sales tax."""
+    tax = round(price * qty * TAX_RATE, 2) if taxable else 0.0
+    amt = round(price * qty + tax, 2)
+    return {"Purchase Order": str(po), "PO Status": status, "Buyer": "Buyer Example",
+            "PO Creation Date": created, "Supplier Name": supplier, "Purchase Category": category,
+            "Item Description": item, "Supplier Item Number": catalog or None, "PO Amount": amt,
+            "PO Line Number": "1", "Item Qty": qty, "Item UoM": uom, "Item Unit Price": price,
+            "Tax Amount": tax, "PO Line Amount": amt, "PO Line Distribution Number": "1",
+            "PO Line Distribution Amount": amt, "Charge Entity": "3110 - UC Davis Campus",
+            "Charge Fund": f"{fund} - {FUNDS[fund]}", "Charge Financial Department": f"{DEPT} - {DEPT_DESC}",
+            "Charge Account": f"{acct} - {ACCOUNTS[acct]}", "Charge Project": f"{PROJECT} - {PROJECT_DESC}",
+            "Requester": "Requester Example"}
+
+
+FREIGHT = "781000SF-Shipping and freight Nontaxable"
+
+
+def purchase_rows():
+    """Invented order lines that exercise the purchases tables: a steady price rise, a pack-size jump,
+    a price drop, items with no catalog number (typed in different case), freight lines and a canceled order."""
+    n, rows = 1078000, []
+    nw, fk = SUPPLIERS["522400"]
+    for created, price in [("01-09-2024", 112.0), ("04-10-2024", 118.5), ("08-14-2024", 126.0), ("02-11-2025", 131.25)]:
+        n += 1
+        rows.append(_line(n, "CLOSED FOR INVOICING", created, nw, "Trypsin, sequencing grade, 100 ug", price, 2,
+                          "522400", catalog="EX-T100"))
+    for created, price, qty in [("02-06-2024", 78.0, 4), ("09-03-2024", 79.5, 4), ("03-17-2025", 312.0, 1)]:
+        n += 1
+        rows.append(_line(n, "CLOSED FOR INVOICING", created, fk, "Acetonitrile, LC-MS grade", price, qty,
+                          "522401", catalog="EX-A4L", uom="CS"))
+    for created, price, item in [("03-04-2024", 9.4, "Pipette tips 200 ul, rack of 96"),
+                                 ("07-22-2024", 9.4, "PIPETTE TIPS 200 UL, RACK OF 96"),
+                                 ("05-12-2025", 9.95, "pipette tips 200 ul, rack of 96")]:
+        n += 1
+        rows.append(_line(n, "CLOSED FOR INVOICING", created, nw, item, price, 10, "522400", uom="PK"))
+    for created, price, qty in [("06-05-2024", 60.0, 3), ("10-21-2025", 25.0, 6)]:
+        n += 1
+        rows.append(_line(n, "FINALLY CLOSED", created, fk, "Formic acid, ampule", price, qty, "522401"))
+    for created, price in [("04-10-2024", 28.0), ("08-14-2024", 31.0), ("02-11-2025", 34.0)]:
+        n += 1   # a shipping line on the same purchase orders as the trypsin above, without tax
+        rows.append(_line(n, "CLOSED FOR INVOICING", created, nw, "Shipping and handling", price, 1, "539000",
+                          category=FREIGHT, taxable=False))
+    n += 1
+    rows.append(_line(n, "CANCELED", "11-12-2024", nw, "Autosampler vials, pack of 100", 55.0, 8, "522400"))
+    n += 1
+    rows.append(_line(n, "OPEN", "03-02-2026", nw, "Trypsin, sequencing grade, 100 ug", 138.0, 2, "522400",
+                      catalog="EX-T100"))
+    return rows
 
 
 def po_rows(rng):
@@ -216,6 +282,9 @@ def po_rows(rng):
                          "PO Creation Date": datetime(y, m, rng.randint(1, 26)).strftime("%m-%d-%Y"),
                          "Supplier Name": sup, "Item Description": f"{ACCOUNTS[acct]} item",
                          "PO Line Distribution Amount": amt, "PO Amount": amt,
+                         "Item Qty": 1, "Item UoM": "EA", "Item Unit Price": round(amt / (1 + TAX_RATE), 2),
+                         "Tax Amount": round(amt - amt / (1 + TAX_RATE), 2), "PO Line Amount": amt,
+                         "PO Line Number": "1", "PO Line Distribution Number": "1",
                          "Charge Entity": "3110 - UC Davis Campus",
                          "Charge Fund": "12100 - Sales and Services Rate Based",
                          "Charge Financial Department": f"{DEPT} - {DEPT_DESC}",
@@ -279,6 +348,16 @@ def glide_rows(rng):
         rows.append({"Report Type": "GL Revenue", "Accounting Date": datetime(y, m, 15), "GL Fund": "12100",
                      "GL Natural Account": "410000", "GL Natural Account Name": "External Sales",
                      "Debit Amount": None, "Credit Amount": round(rng.uniform(100, 900), 2)})
+        if m % 2 == 0:   # a Concur card charge with a merchant, in the export's all-capitals style
+            merchant = ["SQ *CORNER CAFE", "AMAZON.COM", "TST* SAMPLE BISTRO", "12345678901 OFFICE DEPOT"][m // 2 % 4]
+            rows.append({"Report Type": "GL Expense", "Journal Source": "UCD Concur",
+                         "Accounting Date": datetime(y, m, 9), "Transaction Status": "PROCESSED", "GL Fund": "12100",
+                         "GL Natural Account": "522400", "GL Natural Account Name": "Supplies - Card Purchases",
+                         "Debit Amount": 40.0 + m, "Credit Amount": None, "udfString1": "Pat Example",
+                         "udfString4": merchant})
+    rows.append({"Report Type": "GL Expense", "Journal Source": "UCD Concur", "Accounting Date": datetime(2026, 1, 20),
+                 "GL Fund": "12100", "GL Natural Account": "540100", "GL Natural Account Name": "Travel - Domestic",
+                 "Debit Amount": 150.0, "Credit Amount": None, "udfString1": "Sam Placeholder"})
     return rows
 
 
@@ -373,7 +452,8 @@ def generate(out_dir, seed: int = 2026) -> None:
                                                          "Financial Department", "Account", "Purpose", "Program",
                                                          "Project", "Activity", "Inter Entity"]] + [[]]
     _write(out / "gl_wide_2025-03.xlsx", WIDE_COLS, gl_wide_rows(gl), "Sheet1", preamble=wide_pre)
-    _write(out / "po_spend_2023-12_to_2026-04.xlsx", PO_COLS, po_rows(rng), "Sheet1", preamble=PO_PREAMBLE)
+    _write(out / "po_spend_2023-12_to_2026-04.xlsx", PO_COLS, po_rows(rng) + purchase_rows(), "Sheet1",
+           preamble=PO_PREAMBLE)
     _write(out / "pnl_fy2026.xlsx", PNL_COLS, pnl_rows(gl), "Balances")
     _write(out / "glide_fy2026.xlsx", GLIDE_COLS, glide_rows(rng), "page")
     _write(out / "ppms_order_details.xlsx", ORDER_COLS, order_rows(rng), "Order details report")

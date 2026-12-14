@@ -85,6 +85,47 @@ shareable version. Inflow always equals outflow.
   the remaining months as they went in each earlier complete year. Shown as a central
   projection with a low–high range; always called a projection.
 
+## Purchases and price history (PO spend report)
+
+- Canceled purchase orders (`PO Status` CANCELED) are left out of the purchases and price tables.
+  The older supplier tables ("companies paid", concentration, PO vs GL) still count every line.
+- An order line's total is its distribution amount, or its line amount when there is no distribution
+  amount. The line amount includes the line's sales tax. Tax is counted once per order line, even when
+  a line is split over several distributions.
+- A line is freight when its item description or purchase category matches freight, shipping or
+  handling (any case). Per fiscal year (by PO creation date): **freight** = freight lines without their tax;
+  **goods** = every other line without its tax; **sales tax** = the tax on all lines; **total** = the sum of
+  line totals = goods + sales tax + freight. Tax as % of goods = sales tax ÷ goods.
+- Price history groups lines by catalog number (`Supplier Item Number`) when it is filled in, else by the item
+  description with case and spacing ignored, always together with the supplier. Freight lines and lines with
+  no unit price are skipped, and a split line counts once. Per group, in order of PO creation date: times
+  ordered, total quantity, first and latest unit price, percent change = latest ÷ first − 1, lowest, highest,
+  last order date.
+- A change of more than +100% or less than −50% is flagged "check unit or pack size" and kept. A different pack
+  size or unit of measure produces the same jump as a price change, and the export doesn't say which it was.
+
+## Payroll by pay cycle (GL Transaction Listing)
+
+- Payroll lines are expense lines on a personnel account (`personnel_prefixes`, default `50`). Wages, benefits and
+  other personnel follow the expense groups ("Salaries & Wages", "Benefits", anything else).
+- A line belongs to a pay cycle when its journal source contains UCPath and its journal name has a six-digit pay
+  date followed by a cycle code, `_YYMMDDB2X_` or `_YYMMDDM0X_`: B = biweekly (hourly staff), M = monthly
+  (salaried staff). Every other payroll-account line (adjustments, manual journals, names without a code) is
+  "Other payroll journals and adjustments".
+- Amounts are net: credits such as vacation usage reduce the totals. The three cycles add up to the
+  fiscal year's personnel expense.
+- This is a pay group, not a person. The ledger carries no employee names, so it cannot give cost per person;
+  that needs a UCPath labor report. The table is kept out of the staff edition, like the personnel accounts.
+
+## Card vendors (GLIDE)
+
+- Only lines whose Journal Source contains Concur are used: their merchant column (`udfString4`) is the vendor.
+  Other sources use that column for other things. A Concur line with no merchant is listed as "(no merchant listed)".
+- Vendor names are tidied: a leading reference number of 8 or more digits, and prefixes such as `SQ *`, `TST*` and
+  `PAYPAL *`, are removed; spaces are collapsed; names the export has in all capitals become Title Case.
+- Per fiscal year and vendor: charges = number of debit lines, total = debits minus credits, last = latest date.
+- The cardholder column is never read.
+
 ## PPMS usership
 
 - Revenue = `Price` of order lines that are accepted or completed. Lines never accepted or

@@ -72,6 +72,10 @@ out in the release notes.
 |---|---|
 | `affiliations.csv` | `group`, `affiliation`, `institution`, `college`, `department`, `confirmed` |
 | `out/internal/data/orders.csv` | `order`, `group`, `user`, `service`, `price`, `ordered`, `accepted`, `completed`, `fy`, `is_revenue`, `affiliation`, `inactive` |
+| `out/internal/data/purchases.csv` | `created`, `po`, `status`, `supplier`, `item`, `catalog`, `category`, `qty`, `uom`, `unit_price`, `tax`, `line_total`, `freight`, `fund`, `account` |
+| `out/internal/data/price_history.csv` | `item`, `catalog`, `supplier`, `uom`, `times_ordered`, `total_qty`, `first_price`, `latest_price`, `pct_change`, `lowest`, `highest`, `last_ordered`, `flag` |
+| `out/internal/data/payroll_by_cycle.csv` | `fy`, `cycle` (`monthly`, `biweekly`, `other`), `lines`, `wages`, `benefits`, `other`, `total` |
+| `out/internal/data/card_vendors.csv` | `fy`, `vendor`, `charges`, `total`, `last` |
 | `out/internal/publications.xlsx` | the sheets "Names the core", "Core not named", "Can't check", "Names another facility" and "Not in PubMed", each with `Lab (PPMS group)`, `Matched author`, `Published`, `Title`, `Journal`, `PMID`, `PMCID`, `Link`, `Status` |
 | `core-config.yaml` | every key in [the config reference](../reference/config.md) |
 

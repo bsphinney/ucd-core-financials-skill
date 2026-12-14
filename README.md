@@ -89,7 +89,8 @@ Listing**. You log in; Claude does the clicking and puts the downloads in your c
 You need your own PPMS and Aggie Enterprise report access; Claude sees only what your login
 can. Both downloads were tested in December 2026. Four more Aggie Enterprise reports
 (PO spend, Department P&L, GLIDE, GL and Subledger Detail) add detail; Claude can try them the
-same way, but those haven't been tested.
+same way, but those haven't been tested. The same rules apply: you log in, Claude never types
+passwords, and each download needs your OK.
 
 **No extension, or no report access?** Claude gives you the click-by-click steps to download
 the reports yourself, or a short email to send your finance staff. Both are in
@@ -105,9 +106,16 @@ You don't need every report to start. Each one adds sections:
 | PPMS Order details only | customer figures, RCCI usership tables, the unbilled-order check, the paper check |
 | GL Transaction Listing only | the financial dashboard and staff edition, "Follow the money", cost recovery, the forecast |
 | Both | all of it |
+| GL Transaction Listing (nothing extra) | payroll by pay cycle: monthly (salaried) and biweekly (hourly) totals, in the full dashboard only |
+| UCD Comprehensive Spend Report (the PO spend report), added | companies paid for each account, items purchased with sales tax and freight, and the price history of each item |
+| GLIDE report, added | card, travel and freight by category, and card vendors (where the cards were used) |
 
 With no GL Transaction Listing there are **no money figures at all**. Claude tells you what
 was skipped and which report would add it.
+
+Payroll by pay cycle needs only the GL Transaction Listing. It shows a pay group, not a
+person: the ledger has no employee names. In the price history, a change over +100% or under
+-50% is marked "check unit or pack size", because a different pack size looks like a price change.
 
 ## Questions you can ask afterwards
 
@@ -183,8 +191,10 @@ the tool never tries to get past their bot checks.
   counts and days only: no dollar amounts, no lab, PI or person names.
 - The dashboard, the `internal` folder, the usership workbook and the paper check results
   contain dollar amounts and lab names. Keep them inside the core and its finance staff.
-- The staff edition removes individual salary and benefit accounts.
-- Cardholder and traveller names in the GLIDE report are never read.
+- The staff edition removes individual salary and benefit accounts and the payroll by pay
+  cycle table.
+- Cardholder and traveller names in the GLIDE report are never read. Card vendors come from
+  the merchant column only.
 - **Keep your core's folder somewhere safe and backed up.** It holds your exports, your
   settings and, after a paper check, hours of paper reviews. Don't put it in a temporary
   folder or a public repository.

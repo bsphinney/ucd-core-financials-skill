@@ -18,6 +18,7 @@ MISSING = {
     "po": "Add the PO spend report to see which companies were paid for each expense account.",
     "pnl": "Add the Department P&L (Balances tab) to see official fund balances.",
     "glide": "Add the GLIDE report to see card, travel and freight spending.",
+    "purchases": "Add the PO spend report to see items purchased, sales tax, freight and price history.",
     "ppms": "Add the PPMS Order details report to see customers, turnaround, backlog and unbilled orders.",
 }
 
@@ -57,6 +58,9 @@ def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool) -> dic
                                              if not _personnel(a, pre)}
         if "po_vs_gl" in aggie:
             aggie["po_vs_gl"] = [r for r in aggie["po_vs_gl"] if not _personnel(r["account"], pre)]
+    if staff:
+        # Pay-group payroll totals are salary-level detail, like the personnel accounts above.
+        aggie.pop("payroll_by_cycle", None)
     if staff and use:
         use["unbilled"] = None
     missing = {}
@@ -64,6 +68,8 @@ def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool) -> dic
         missing["gl"] = MISSING["gl"]
     if not aggie.get("suppliers_by_account"):
         missing["po"] = MISSING["po"]
+    if not aggie.get("purchases"):
+        missing["purchases"] = MISSING["purchases"]
     if not aggie.get("balances"):
         missing["pnl"] = MISSING["pnl"]
     if not aggie.get("glide"):
