@@ -24,6 +24,16 @@ def test_explorer_logic_in_node():
 
 
 @needs_node
+def test_panel_logic_and_navigation_in_node():
+    r = subprocess.run([NODE, "--test", "--test-reporter=tap", str(ROOT / "tests" / "js" / "panel.test.js")], capture_output=True,
+                       text=True, timeout=120)
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-1500:]
+    summary = dict(re.findall(r"^# (tests|pass|fail) (\d+)", r.stdout, flags=re.M))
+    print(summary)
+    assert summary["fail"] == "0" and int(summary["pass"]) >= 12
+
+
+@needs_node
 def test_purchases_logic_in_node():
     r = subprocess.run([NODE, "--test", "--test-reporter=tap", str(ROOT / "tests" / "js" / "purchases.test.js")], capture_output=True,
                        text=True, timeout=120)

@@ -704,6 +704,108 @@ function purchaseRows(res) {
   return out;
 }
 
+/* ---------- the Explore panel: fund cards, sparklines, recurring and largest charges, selection, bookmarks ---------- */
+function monthsBetween(from, to) {
+  const out = [];
+  if (!parseISO(from) || !parseISO(to) || from > to) return out;
+  for (let m = monthStart(from).slice(0, 7); m <= to.slice(0, 7); m = addMonths(m + "-01", 1).slice(0, 7)) out.push(m);
+  return out;
+}
+/** Net (money in minus money out) for the period, for every fund together and for each fund on its own.
+ *  Yearly personnel totals (staff edition) belong to no fund, so they are in the combined figure only. */
+function fundNets(lines, o) {
+  const base = { roles: "all", nFunds: o.funds.length, dataMin: o.dataMin, dataMax: o.dataMax, from: o.from, to: o.to };
+  const net = ls => ls.reduce((a, l) => a + lineValue(l, "net"), 0);
+  const all = selectLines(lines, { ...base, funds: null });
+  const out = { all: { net: net(all.lines), lines: all.lines.length }, byFund: {} };
+  for (const f of o.funds) {
+    const r = selectLines(lines, { ...base, funds: [f] });
+    out.byFund[f] = { net: net(r.lines), lines: r.lines.length };
+  }
+  return out;
+}
+/** Each row's value for the measure in every month of the period: the data behind a sparkline. rows need `members`. */
+function rowSeries(rows, lines, measure, from, to) {
+  const months = monthsBetween(from, to), ix = new Map(months.map((m, i) => [m, i]));
+  const series = new Map();
+  for (const r of rows) {
+    const v = new Array(months.length).fill(0);
+    for (const i of r.members || []) {
+      const l = lines[i];
+      if (l.agg) continue;
+      const k = ix.get(l.ym);
+      if (k !== undefined) v[k] += lineValue(l, measure);
+    }
+    series.set(r.key, v);
+  }
+  return { months, series };
+}
+const median = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
+/**
+ * Charges that come back: a vendor (or, when the ledger carries no vendor names, a line description on one account)
+ * charged in at least minMonths different months. Only costs (expense accounts, positive amounts) are looked at.
+ * o: {from, to, filter (selectLines options), renames, minMonths = 3, limit = 15}. Rows: {key, label, months, typical,
+ * last, total, members, by}.
+ */
+function recurringCharges(lines, o) {
+  const sel = selectLines(lines, { ...o.filter, roles: "expense", from: o.from, to: o.to, excludeAgg: true }).lines.filter(l => l.amount > 0);
+  const byVendor = sel.some(l => l.supplier), ren = o.renames || {};
+  const map = new Map();
+  for (const l of sel) {
+    const key = byVendor ? l.supplier : (l.ldesc ? l.ldesc + "\u0001" + l.account : "");
+    if (!key) continue;
+    let g = map.get(key);
+    if (!g) {
+      g = { key, label: byVendor ? (ren[l.supplier] || l.supplier) : `${l.ldesc} (${l.account} ${l.desc})`, ms: new Set(), amounts: [], last: "", total: 0, members: [] };
+      map.set(key, g);
+    }
+    g.ms.add(l.ym); g.amounts.push(l.amount); g.total += l.amount; g.members.push(l.i);
+    if (l.date > g.last) g.last = l.date;
+  }
+  const min = o.minMonths || 3;
+  return [...map.values()].filter(g => g.ms.size >= min)
+    .map(g => ({ key: g.key, label: g.label, months: g.ms.size, typical: median(g.amounts), last: g.last, total: g.total, members: g.members, by: byVendor ? "vendor" : "description" }))
+    .sort((a, b) => b.total - a.total || (a.label < b.label ? -1 : 1)).slice(0, o.limit || 15);
+}
+/** The biggest single outgoing lines (debits, not carry-forward) in the period and funds. */
+function largestCharges(lines, o) {
+  const sel = selectLines(lines, { ...o.filter, roles: "all", from: o.from, to: o.to, excludeAgg: true }).lines.filter(l => lineValue(l, "out") > 0);
+  sel.sort((a, b) => b.amount - a.amount || (a.date < b.date ? 1 : a.date > b.date ? -1 : a.i - b.i));
+  return sel.slice(0, o.limit || 15);
+}
+/** What a set of ticked pivot rows adds up to. Rows that carry no `members` (percentages-only) count 0 lines. */
+function selectionTotals(rows) {
+  const seen = new Set();
+  let total = 0;
+  for (const r of rows) { for (const i of r.members || []) seen.add(i); if (r.total != null) total += r.total; }
+  return { rows: rows.length, lines: seen.size, total };
+}
+function selectionLines(rows, lines) {
+  const seen = new Set();
+  for (const r of rows) for (const i of r.members || []) seen.add(i);
+  return [...seen].map(i => lines[i]).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.i - b.i));
+}
+/** Bookmarkable view: #explore/<tab>?dim=..&split=..  Only known keys and values are read back. */
+const HASH_ENUMS = () => ({ dim: DIMENSIONS.map(d => d.id), split: SPLITS.map(d => d.id), measure: MEASURES.map(m => m.id), roles: ["all", "expense", "income"], pct: ["0", "1"] });
+function encodeHash(tab, params) {
+  const q = Object.entries(params || {}).filter(([, v]) => v !== "" && v != null).map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(v)).join("&");
+  return "#explore/" + tab + (q ? "?" + q : "");
+}
+function decodeHash(hash, tabs) {
+  const m = /^#explore(?:\/([a-z]+))?(?:\?(.*))?$/.exec(String(hash || ""));
+  if (!m) return null;
+  const out = { tab: tabs.includes(m[1]) ? m[1] : null, params: {} }, enums = HASH_ENUMS();
+  for (const part of (m[2] || "").split("&")) {
+    if (!part) continue;
+    let k, v;
+    try { [k, v] = part.split("=").map(decodeURIComponent); } catch (e) { continue; }
+    if (enums[k]) { if (enums[k].includes(v)) out.params[k] = v; }
+    else if ((k === "from" || k === "to") && parseISO(v)) out.params[k] = v;
+    else if (k === "fund" && v.length <= 40) out.params[k] = v;
+  }
+  return out;
+}
+
 return {
   pad, parseISO, addMonths, monthStart, monthEnd, isMonthEnd, fiscalYear, fyStart, fyEnd, fiscalQuarter, monthLabel,
   shiftYear, yearEarlier, isPartialFy, fyLabel, fiscalYearsIn, partialWarning, presetPeriods,
@@ -712,6 +814,7 @@ return {
   haystack, columnMatcher, gridLines, csvCell, toCsv, pivotRows, makeNotesFile, readNotesFile, mergeStores,
   decodePurchases, selectPurchases, purchaseTotals, searchPurchases, purchaseView, purchaseRows, groupItems, groupSuppliers,
   PURCHASE_VIEWS, PURCHASE_COLUMNS,
+  monthsBetween, fundNets, rowSeries, recurringCharges, largestCharges, selectionTotals, selectionLines, encodeHash, decodeHash,
 };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = Explorer;

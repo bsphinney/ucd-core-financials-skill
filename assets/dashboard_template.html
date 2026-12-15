@@ -17,9 +17,24 @@ header h1{margin:0;font-size:22px;letter-spacing:.2px}
 header .sub{color:var(--ink2);font-size:13px;margin-top:4px}
 .staff-tag{display:inline-block;background:var(--gold);color:#1a1a1a;font-weight:700;font-size:12px;padding:2px 8px;border-radius:4px;margin-left:10px;vertical-align:middle}
 main{max-width:1280px;margin:0 auto;padding:16px}
-nav{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
-nav a{color:var(--ink2);text-decoration:none;font-size:12.5px;padding:4px 10px;border:1px solid var(--line);border-radius:999px}
-nav a:hover{color:var(--gold);border-color:var(--gold)}
+nav{margin:6px 0 14px}
+.ngroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.ngroup{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.ngroup h3{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--ink2)}
+.ngroup.cur{border-color:var(--gold)} .ngroup.cur h3{color:var(--gold)}
+.ngroup ul{list-style:none;margin:0;padding:0}
+nav a{color:var(--ink);text-decoration:none;font-size:13px;display:block;padding:2px 0}
+nav a:hover,nav a:focus-visible{color:var(--gold);text-decoration:underline}
+.ngroup.prom{background:var(--gold);border-color:var(--gold)} .ngroup.prom h3,.ngroup.prom a{color:#1a1a1a}
+.ngroup.prom li:first-child a{font-size:15px;font-weight:800;padding:2px 0 4px}
+.ngroup.prom a:hover,.ngroup.prom a:focus-visible{color:#000}
+nav a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.ngroup.prom a:focus-visible{outline-color:#000}
+#backtop{position:fixed;right:14px;bottom:14px;z-index:40;background:var(--navy);color:var(--ink);border:2px solid var(--gold);border-radius:999px;padding:6px 14px;font-size:12.5px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+#backtop:hover,#backtop:focus-visible{background:var(--gold);color:#1a1a1a}
+#backtop[hidden]{display:none}
+h2.fullhead{margin:26px 0 0;font-size:18px;color:var(--ink2);border-bottom:1px solid var(--line);padding-bottom:4px}
+section{scroll-margin-top:10px}
 .banner{border-radius:8px;padding:10px 14px;margin:10px 0;font-size:13.5px}
 .banner.bad{background:#4a1420;border:1px solid var(--bad)}
 .banner.good{background:#0f3328;border:1px solid var(--good);color:#bfeedd}
@@ -69,7 +84,36 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
 .sr-focus{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .sr-focus:focus+.filebtn{outline:2px solid var(--gold);outline-offset:2px}
 .printonly{display:none}
-.xbar{margin:4px 0 10px}
+.xbar{margin:4px 0 8px;position:sticky;top:0;z-index:30;background:var(--panel);padding:6px 0 4px;border-bottom:1px solid var(--line)}
+@media (max-height:640px){.xbar{position:static}}
+#explore{border-color:var(--gold);border-width:2px}
+.fcards{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+.fcard{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-width:150px;display:grid;gap:0 8px;grid-template-columns:1fr auto}
+.fcard:hover{border-color:var(--gold)} .fcard:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.fcard.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);background:#1a3358}
+.fcard .fn{font-weight:700;font-size:13px} .fcard .fc{color:var(--muted);font-size:11.5px;text-align:right}
+.fcard .fv{font-size:18px;font-weight:700;grid-column:1/3} .fcard .fs{color:var(--muted);font-size:11px;grid-column:1/3}
+.tabrow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px;border-bottom:1px solid var(--line);margin:6px 0 10px}
+[role=tablist]{display:flex;flex-wrap:wrap;gap:2px}
+[role=tab]{background:none;border:1px solid transparent;border-bottom:0;color:var(--ink2);padding:8px 14px;font-size:13.5px;cursor:pointer;border-radius:8px 8px 0 0}
+[role=tab]:hover{color:var(--gold)}
+[role=tab][aria-selected=true]{background:var(--panel2);border-color:var(--line);color:var(--gold);font-weight:700;box-shadow:0 2px 0 var(--panel2)}
+[role=tab]:focus-visible{outline:2px solid var(--gold)}
+.tabtools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-bottom:4px}
+.notesmenu{position:relative} .notesmenu summary{cursor:pointer;color:var(--ink2);font-size:12.5px;border:1px solid var(--line);border-radius:6px;padding:5px 10px}
+.notesmenu>div{position:absolute;right:0;z-index:35;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:min(420px,88vw)}
+.tabintro{color:var(--ink2);margin:2px 0 10px;font-size:13px}
+.selbar{background:#1a3358;border:1px solid var(--gold);border-radius:8px;padding:6px 10px;margin:8px 0;font-size:13px}
+tr.picked td{background:#1a3358}
+.selcol{width:26px;text-align:center}
+.lc{color:var(--muted);font-size:11px;border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:4px}
+.sbar,.hbar{display:inline-block;width:70px;height:8px;background:var(--panel2);border-radius:4px;vertical-align:middle;overflow:hidden;margin-left:6px}
+.sbar i,.hbar i{display:block;height:100%;background:var(--gold)}
+.hbar{width:100%;max-width:240px;margin:0} .hbar.in i{background:var(--good)} .hbar.out i{background:var(--bad)}
+.barcell{width:40%}
+.sharecell{white-space:nowrap}
+.trend{color:var(--c2)} svg.spark{vertical-align:middle} svg.spark .zero{stroke:var(--line);stroke-width:1}
+.newtag{font-size:11px;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:0 7px}
 .xrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:8px 0}
 .xrow label,.xfunds label{font-size:12.5px;color:var(--ink2)}
 .xrow select,.xrow input[type=date],.xrow input[type=search],input.wide,.filterrow input,.noteinp,.vnin{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12.5px}
@@ -108,8 +152,11 @@ table.gr td{font-size:12.5px;word-break:break-word}
   tr{break-inside:avoid}
   .printonly{display:block}
   a{color:inherit}
-  body.print-x section:not(.xsec){display:none}
-  body.print-x #content>.xsec{display:block}
+  body.print-x #content,body.print-x .fullhead,body.print-x #checks-banner,body.print-x #backtop{display:none}
+  body.print-x #explore{display:block}
+  #explore .chart{display:block}
+  .xbar{position:static}
+  .fcard{border:1px solid #999}
   .banner.info{background:#fff;border:1px solid #999}
 }
 </style>
@@ -122,10 +169,13 @@ table.gr td{font-size:12.5px;word-break:break-word}
   <div class="sub" id="subtitle"></div>
 </header>
 <main>
+  <nav id="nav" aria-label="Dashboard sections"></nav>
   <div id="checks-banner"></div>
-  <nav id="nav"></nav>
+  <div id="explore-mount"></div>
+  <h2 class="fullhead" id="fullreport">Full report</h2>
   <div id="content"></div>
 </main>
+<a id="backtop" class="no-print" href="#nav" hidden>&uarr; Menu</a>
 <footer id="footer"></footer>
 <dialog id="modal"><div class="hd"><strong id="m-title"></strong><button class="x" onclick="document.getElementById('modal').close()">Close</button></div><div class="bd" id="m-body"></div></dialog>
 <script>
@@ -150,11 +200,12 @@ const cls=v=>v<0?"neg":"pos";
 const fyLabel=(fy,complete)=>"FY"+fy+((complete||[]).map(Number).includes(Number(fy))?"":" (partial)");
 const el=(tag,attrs,html)=>{const e=document.createElement(tag);Object.assign(e,attrs||{});if(html!=null)e.innerHTML=html;return e;};
 const content=document.getElementById("content"), nav=document.getElementById("nav");
+const sectionList=[];
 const charts={};
 
 function section(id,title,lede){
   const s=el("section",{id});s.innerHTML=`<h2>${esc(title)}</h2>`+(lede?`<p class="lede">${lede}</p>`:"");
-  content.appendChild(s);nav.appendChild(el("a",{href:"#"+id},esc(title)));return s;
+  content.appendChild(s);sectionList.push({id,title});return s;
 }
 function missing(sec,key){sec.appendChild(el("div",{className:"missing"},esc(D.missing[key]||"Data not available.")));}
 function canvas(parent,cls){const w=el("div",{className:"chart "+(cls||"")});const c=el("canvas");w.appendChild(c);parent.appendChild(w);return c;}
@@ -232,7 +283,7 @@ if(F){
   const note=M.assessment_note?esc(M.assessment_note):`Across this ledger the assessment equals ${pct(a.per_dollar_external,1)} of external sales${a.match.months?` and matches ${pct(M.rate)} to the cent in ${a.match.matched} of ${a.match.months} months`:""}.${(a.match.not_yet_posted||[]).length?` The assessment for ${a.match.not_yet_posted.join(", ")} had not been charged when this ledger was pulled.`:""} Each charge is matched to the month named in its journal, since campus posts it at the end of the following month.`;
   const aw=el("div",{className:"grid g2"});
   aw.innerHTML=`<div><div class="big">${usd(a.total)}</div><div class="note">paid to campus over the ledger period</div><table style="margin-top:10px"><tr><td>Share of gross revenue</td><td class="num">${pct(a.pct_gross,1)}</td></tr><tr><td>Share of earned revenue (internal + external sales)</td><td class="num">${pct(a.pct_earned,1)}</td></tr><tr><td>Bad-debt write-offs (shown separately)</td><td class="num">${usd(a.contra_total)}</td></tr></table><p class="note">${note}</p><p class="note">Partial fiscal years are labelled; compare complete years only.</p></div>`;
-  const ac=el("div");aw.appendChild(ac);sA.appendChild(aw);assessmentMonths(sA);
+  const ac=el("div");aw.appendChild(ac);sA.appendChild(aw);
   const afy=Object.keys(a.by_fy).sort();
   new Chart(canvas(ac,"short"),{type:"bar",data:{labels:afy.map(f=>fyLabel(f,comp)),datasets:[{label:"Assessment",data:afy.map(f=>a.by_fy[f]),backgroundColor:NEUTRAL,borderRadius:4}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>usd(c.raw)}}},scales:{y:moneyAxis(),x:{grid:{display:false}}}}});
 
@@ -303,7 +354,6 @@ if(F){
   else if(F.bridge.steps.length&&F.bridge.pnl_fy!==F.bridge.fy)sB.appendChild(el("p",{className:"note"},`Beginning balance rolled back from the FY${F.bridge.pnl_fy} Department P&L using the ledger's operating net.`));
 
   const sF=section("carryforward","Net position carry-forward (reference only)","Account 300001 holds prior-year balances rolled forward each July. It is excluded from every operating figure above and listed here so nothing is dropped silently.");
-  if(D.explorer)buildExplorer();
   sF.appendChild(el("div",null,F.carryforward.length?`<table><tr><th>Fund</th><th>FY</th><th class="num">Amount</th></tr>`+F.carryforward.map(r=>`<tr><td>${esc(M.funds[r.fund]||r.fund)}</td><td>FY${r.fy}</td><td class="num">${usd(r.amount)}</td></tr>`).join("")+"</table>":`<p class="note">No carry-forward entries in this export.</p>`));
 } else {
   missing(section("overview","Financial overview",""),"gl");
@@ -345,9 +395,8 @@ if(A.purchases&&A.purchases.length){
       document.getElementById("ph-tbl").innerHTML=`<table><tr><th>Item</th><th>Catalog no.</th><th>Supplier</th><th>Unit</th><th class="num">Times ordered</th><th class="num">Total qty</th><th class="num">First price</th><th class="num">Latest price</th><th class="num">Change</th><th class="num">Lowest</th><th class="num">Highest</th><th>Last ordered</th><th></th></tr>`+rows.slice(0,200).map(r=>`<tr><td>${esc(r.item)}</td><td>${esc(r.catalog)}</td><td>${esc(r.supplier)}</td><td>${esc(r.uom)}</td><td class="num">${r.times_ordered}</td><td class="num">${r.total_qty.toLocaleString(undefined,{maximumFractionDigits:2})}</td><td class="num">$${r.first_price.toFixed(2)}</td><td class="num">$${r.latest_price.toFixed(2)}</td><td class="num">${r.times_ordered>1?(r.pct_change>0?"+":"")+r.pct_change.toFixed(0)+"%":"—"}</td><td class="num">$${r.lowest.toFixed(2)}</td><td class="num">$${r.highest.toFixed(2)}</td><td>${esc(r.last_ordered)}</td><td>${r.flag?`<span class="neg">${esc(r.flag)}</span>`:""}</td></tr>`).join("")+`</table><p class="note">${rows.length} item${rows.length===1?"":"s"}${rows.length>200?"; showing the first 200, search to narrow":""}.</p>`;};
     document.getElementById("ph-q").addEventListener("input",draw);draw();
   }
-  if(D.purchase_x)sPur.appendChild(el("p",{className:"note"},`<b>What did we pay for an item?</b> Use <a href="#purchasex">Search purchases</a> below: search a supply and see every order line, the price history of each item, or spend by supplier.`));
+  if(D.purchase_x)sPur.appendChild(el("p",{className:"note"},`<b>What did we pay for an item?</b> Open the <a href="#explore" data-tab="purchases">Purchases tab of Explore</a> at the top of the page: search a supply and see every order line, the price history of each item, or spend by supplier.`));
 } else missing(sPur,"purchases");
-if(D.purchase_x&&!D.explorer)buildPurchasesView(null);
 
 if(A.payroll_by_cycle&&A.payroll_by_cycle.length){
   const CFy=(F&&F.complete_fys)||[];
@@ -396,7 +445,36 @@ if(U){
 }
 
 const sNotes=section("notes","Reading this dashboard","");
-sNotes.appendChild(el("div",{className:"note"},`<p><b>Fiscal year</b> runs July–June; January is the midpoint. The first and last fiscal years in an export are usually partial and are labelled; compare complete years only.</p><p><b>Signs.</b> Income is shown positive and expense positive; net = income − expense. The campus assessment is deducted from income. Carry-forward (300001) is excluded.</p><p><b>PO data</b> is committed (ordered), not posted. Service contracts are ordered up front.</p>${D.explorer?`<p><b>Explore the ledger.</b> The pivot table, statement and transactions grid work from the ledger's own lines for the period and funds you choose. <i>Operating costs, net of credits</i> are the expense accounts only, so they match "Total expense" in the overview; <i>money out</i> and <i>money in</i> are the gross debit and credit lines. A fiscal year with fewer than 12 months of ledger data is marked partial. Notes you add are kept in this browser only.</p>`:""}`));
+sNotes.appendChild(el("div",{className:"note"},`<p><b>Fiscal year</b> runs July–June; January is the midpoint. The first and last fiscal years in an export are usually partial and are labelled; compare complete years only.</p><p><b>Signs.</b> Income is shown positive and expense positive; net = income − expense. The campus assessment is deducted from income. Carry-forward (300001) is excluded.</p><p><b>PO data</b> is committed (ordered), not posted. Service contracts are ordered up front.</p>${D.explorer?`<p><b>Explore your data.</b> The Statement, Transactions, Analyze and Purchases tabs at the top of the page work from the ledger's own lines for the period and funds you choose. <i>Operating costs, net of credits</i> are the expense accounts only, so they match "Total expense" in the overview; <i>money out</i> and <i>money in</i> are the gross debit and credit lines. A fiscal year with fewer than 12 months of ledger data is marked partial. Notes you add are kept in this browser only.</p>`:""}`));
+
+/* ---------- explore panel, grouped navigation ---------- */
+const exploreTabs=(D.explorer||D.purchase_x)?buildExplorer():[];
+const hasChecks=!!document.querySelector("#checks-banner .banner");
+const groups=Nav.model(sectionList,exploreTabs,hasChecks);
+[...content.children].sort((a,b)=>Nav.rank(a.id)-Nav.rank(b.id)).forEach(s=>content.appendChild(s));
+nav.innerHTML='<div class="ngroups">'+groups.map(g=>`<div class="ngroup${g.prominent?" prom":""}" data-g="${esc(g.id)}"><h3>${esc(g.name)}</h3><ul>`+g.links.map(l=>`<li><a href="#${esc(l.id)}"${l.tab?` data-tab="${esc(l.tab)}"`:""}${l.id==="explore"&&!l.tab?' data-tab=""':""} title="${esc(l.title)}">${esc(l.label)}</a></li>`).join("")+"</ul></div>").join("")+"</div>";
+document.addEventListener("click",e=>{
+  const a=e.target.closest&&e.target.closest("a[data-tab]");
+  if(!a||!exploreApi)return;
+  e.preventDefault();exploreApi.open(a.dataset.tab||undefined);
+});
+(function(){
+  const gid={};groups.forEach(g=>g.links.forEach(l=>{gid[l.id]=g;}));
+  const order=[document.getElementById("explore"),...content.children].filter(Boolean);
+  const back=document.getElementById("backtop");let queued=false;
+  function where(){
+    queued=false;
+    let cur=null;for(const s of order){if(s.getBoundingClientRect().top<=160)cur=s;else break;}
+    const g=cur&&gid[cur.id];
+    nav.querySelectorAll(".ngroup").forEach(n=>n.classList.toggle("cur",!!g&&n.dataset.g===g.id));
+    back.hidden=window.scrollY<400;
+    back.textContent="\u2191 Menu"+(g?" \u00b7 "+g.name:"");
+  }
+  window.addEventListener("scroll",()=>{if(!queued){queued=true;requestAnimationFrame(where);}},{passive:true});
+  back.addEventListener("click",e=>{e.preventDefault();nav.scrollIntoView({behavior:"smooth"});const f=nav.querySelector("a");if(f)f.focus({preventScroll:true});});
+  where();
+})();
+
 })();
 </script>
 </body>

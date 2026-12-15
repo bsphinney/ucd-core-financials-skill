@@ -66,7 +66,30 @@ sum to expense; each group equals its accounts; PPMS revenue by year = total.
   was posted. The match rate above is counted from these same rows, so the two cannot disagree. A charge for a
   month with no external sales is listed and marked "differs".
 
-## Explore the ledger (dashboard)
+## Explore your data (dashboard)
+
+The page opens with a menu in six groups (Explore, Money in and out, Balances and outlook, Spending detail, Customers,
+Help); every section on the page is in exactly one group, and only sections present in the build are linked. The Explore
+panel sits under the checks box, above the full report.
+
+- **Fund cards.** One card for all funds together and one per fund. A card's number is *net* (money in minus money out,
+  carry-forward left out) for the chosen period. The closing balance is shown only on the all-funds card, and only where
+  the statement rules below allow it, because the P&L balances are for all funds together. In the staff edition personnel
+  exists only as yearly totals for all funds, so a single fund's card is labelled "net before personnel costs" and the
+  funds do not add up to the combined figure.
+- **Tabs** are Statement, Transactions, Analyze, Purchases (needs the PO spend report) and Assessment by month; one is
+  visible at a time. The address records the tab, fund, period and the Analyze choices (`#explore/analyze?dim=...`), and
+  the browser remembers the last tab and Analyze choices; unknown values in an address are ignored.
+- **Analyze extras.** The row count beside each label is the number of ledger lines in the row. The trend is the
+  chosen measure for each month of the period. Ticked rows add up to a line count and the total of the measure.
+  Against a year earlier, a row with nothing in the earlier period shows "new" instead of a percentage; a rise is
+  coloured as bad for costs and money out, and as good for money in and net.
+  - *Recurring charges*: costs (expense accounts, positive amounts) in the period and fund, grouped by vendor (or,
+    when the ledger carries no vendor names, by line description on one account), kept when charged in three or more
+    different months; the typical charge is the median. The 15 with the largest totals are listed.
+  - *Largest single charges*: the 15 largest single debit lines (carry-forward excluded).
+  - Neither list is shown in percentages-only mode. The staff edition has no vendor names or line text, so recurring
+    charges are not listed there; its largest charges show date, account and category only.
 
 Every ledger line is embedded in the page (date, fund, account, journal source and category, supplier, project,
 journal name, line description, amount), so the explorer needs no file loading. Everything below is computed in the

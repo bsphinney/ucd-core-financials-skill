@@ -119,7 +119,7 @@ Everything goes to `<folder>/out/`:
 | `usership.xlsx` (RCCI Tables 1 and 2) | yes | RCCI submission |
 | `checks.md`, `reports-needed.md`, `facts.json`, `AGENTS.md`, `internal/data/` | yes | you and the director; `AGENTS.md` tells an agent how to answer questions from the data tables |
 
-The dashboards' **Explore the ledger** sections (period bar, pivot table, statement, transactions grid, notes, CSV, print) work from ledger lines embedded in the page, with no file loading; with the PO spend report, "Search purchases" also searches every order line. The staff edition carries personnel only as yearly totals and no line text. Figure catalog: [figures](reference/figures.md).
+The dashboard opens with a grouped menu, then an **Explore your data** panel under the checks box: fund cards, a period bar and tabs (Statement, Transactions, Analyze, Purchases with the PO spend report, Assessment by month), all computed in the page from embedded ledger lines with no file loading. The staff edition carries personnel only as yearly totals and no line text. Figure catalog: [figures](reference/figures.md).
 
 ### 6. Report back
 
@@ -127,7 +127,7 @@ Tell the user, in this order:
 1. **Failed checks.** If `checks.md` lists any FAIL, say which figures are affected
    before anything else. Never present numbers from a failed check as settled.
 2. **What was skipped** and which report would add it. No GL Transaction Listing means no money figures at all (dashboard, follow-the-money, cost recovery): say so first, and offer to download it (step 2).
-3. **What to look at first**: open `dashboard.html` (Explore the ledger answers follow-up questions); for meetings with other cores, use only `share/` and `benchmark.csv`.
+3. **What to look at first**: open `dashboard.html` (the Explore panel answers follow-up questions); for meetings with other cores, use only `share/` and `benchmark.csv`.
 4. **Findings worth acting on**: unbilled completed orders, months where the assessment
    is not 15% of external sales, and the forecast range (always called a projection).
 

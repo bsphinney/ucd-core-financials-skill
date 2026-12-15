@@ -1,5 +1,5 @@
-/* The explorer's page code. dashboard.py inlines this file into the dashboard's main script, so it shares that
- * script's helpers (el, esc, usd, pct, section, D, F, M). The logic it calls is in explorer.js. */
+/* The Explore panel's page code. dashboard.py inlines this file into the dashboard's main script, so it shares that
+ * script's helpers (el, esc, usd, pct, cls, section, D, F, M, Chart, clickChart). The logic it calls is in explorer.js. */
 
 /* ---------- small helpers, declared as functions so the finance sections above can use them ---------- */
 let xLines = null;   // every ledger line, once the explorer is built
@@ -23,48 +23,51 @@ function explorerAccountLines(acct) {
     date: l.date, fund: l.fund, category: l.jcat, journal: l.journal, supplier: l.supplier, line: l.ldesc, amount: l.amount }));
 }
 
-/** Campus income assessment, one row per sales month (computed in Python, finance.py). */
-function assessmentMonths(sec) {
-  const a = F.assessment, rows = (a && a.by_month) || [];
-  if (!rows.length) return;
+/** A small trend line for a row, one point per month. Inline SVG: no library. */
+function sparkSVG(vals, label) {
+  const w = 96, h = 24;
+  if (!vals.length || vals.every(v => v === 0)) return `<span class="note">&mdash;</span>`;
+  const mn = Math.min(0, ...vals), mx = Math.max(0, ...vals), rng = (mx - mn) || 1;
+  const x = i => (vals.length === 1 ? w / 2 : 2 + i * (w - 4) / (vals.length - 1)), y = v => h - 2 - (v - mn) / rng * (h - 4);
+  const pts = vals.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" ");
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}"><line x1="0" x2="${w}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="zero"/><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+}
+const shareBar = (share, cls2) => (share == null ? "" : `<span class="sbar ${cls2 || ""}" aria-hidden="true"><i style="width:${Math.min(100, Math.abs(share) * 100).toFixed(1)}%"></i></span>`);
+
+/** Campus income assessment, one row per sales month (computed in Python, finance.py). Returns the rows for CSV. */
+function assessmentPanel(host) {
+  const a = F && F.assessment, rows = (a && a.by_month) || [];
+  if (!rows.length) return null;
   const rate = pct(a.rate, 0);
   const label = { "matches": "matches", "differs": "differs", "not yet charged": "not yet charged" };
-  const box = el("div", { className: "xsec-inner" });
-  box.innerHTML = `<h4>Month by month</h4><p class="note">One row per month of external sales. <b>Expected</b> is ${esc(rate)} of that month's external sales; <b>charged</b> is the assessment campus booked for that month, matched by the month named in its journal (campus posts it the month after, so <b>date posted</b> is later). Matching is to the cent. A month after the latest charge is "not yet charged", not a mismatch.</p>
-    <p class="no-print"><button type="button" class="act" id="am-csv">Download CSV</button></p>
+  host.insertAdjacentHTML("beforeend", `<p class="tabintro">Check each month's campus charge against ${esc(rate)} of that month's external sales. <b>Expected</b> is ${esc(rate)} of external sales; <b>charged</b> is the assessment campus booked for that month, matched by the month named in its journal (campus posts it the month after, so <b>date posted</b> is later). Matching is to the cent. A month after the latest charge is "not yet charged", not a mismatch.</p>
     <div style="overflow-x:auto"><table><caption class="sr">Campus income assessment by month</caption><thead><tr><th scope="col">Sales month</th><th scope="col" class="num">External sales</th><th scope="col" class="num">Expected at ${esc(rate)}</th><th scope="col" class="num">Charged</th><th scope="col" class="num">Difference</th><th scope="col">Status</th><th scope="col">Date posted</th></tr></thead><tbody>`
     + rows.map(r => `<tr><td>${esc(Explorer.monthLabel(r.month))}</td><td class="num">${usd2(r.sales)}</td><td class="num">${usd2(r.expected)}</td><td class="num">${r.status === "not yet charged" ? "—" : usd2(r.charged)}</td><td class="num ${r.status === "differs" ? "neg" : ""}">${r.status === "not yet charged" ? "—" : usd2(r.difference)}</td><td><span class="st ${r.status === "matches" ? "st-ok" : r.status === "differs" ? "st-bad" : "st-wait"}">${esc(label[r.status])}</span></td><td>${esc(r.posted || "—")}</td></tr>`).join("")
-    + `</tbody></table></div>`;
-  sec.appendChild(box);
-  box.querySelector("#am-csv").addEventListener("click", () => downloadCsv("assessment-by-month",
-    [["Sales month", "External sales", "Expected at " + rate, "Charged", "Difference", "Status", "Date posted"],
-      ...rows.map(r => [r.month, r.sales, r.expected, r.status === "not yet charged" ? null : r.charged, r.status === "not yet charged" ? null : r.difference, r.status, r.posted])]));
+    + `</tbody></table></div>`);
+  return [["Sales month", "External sales", "Expected at " + rate, "Charged", "Difference", "Status", "Date posted"],
+    ...rows.map(r => [r.month, r.sales, r.expected, r.status === "not yet charged" ? null : r.charged, r.status === "not yet charged" ? null : r.difference, r.status, r.posted])];
 }
 
-/* ---------- the Purchases explorer: order lines from the PO spend report ----------
- * scope: null (no ledger, so no period or fund control) or {get(): {from, to, funds, openBelow}, text(): string}.
- * Returns {redraw}. Pure logic is in explorer.js (purchaseView and friends). */
-function buildPurchasesView(scope) {
+/* ---------- the Purchases view: order lines from the PO spend report ----------
+ * host: the tab panel to fill. scope: null (no ledger, so no period or fund control) or {get(): {from, to, funds, openBelow}, text()}.
+ * Returns {redraw, setQuery(q), csvRows()}. Pure logic is in explorer.js (purchaseView and friends). */
+function buildPurchasesView(host, scope) {
   const P = D.purchase_x, E = Explorer;
   if (!P) return null;
   const all = E.decodePurchases(P), flags = { up: P.jump_up, down: P.jump_down, label: P.check_label };
   const st = { view: "lines", q: "", sort: null, shown: 200, open: new Set(), res: null };
-  const sec = section("purchasex", "Search purchases",
-    "Search every order line from the PO spend report: type a supply, catalog number, supplier, PO number, purchase category or account, and see each time it was bought. Canceled purchase orders are left out.");
-  sec.classList.add("xsec");
-  sec.appendChild(el("div", null, `
+  host.insertAdjacentHTML("beforeend", `
+    <p class="tabintro">Search every order line from the PO spend report: type a supply, catalog number, supplier, PO number, purchase category or account in the search box above, and see each time it was bought. Canceled purchase orders are left out.</p>
     <div class="xrow no-print">
       <label for="px-view">Show <select id="px-view">${E.PURCHASE_VIEWS.map(v => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("")}</select></label>
-      <label for="px-q">Search <input type="search" id="px-q" class="wide" placeholder='microtubes "sequencing grade" -acme'></label>
-      <button type="button" class="act" id="px-csv">Download CSV</button>
     </div>
     <p class="note" id="px-scope"></p>
     <div id="px-strip" class="grid g4" role="status"></div>
     <div id="px-count" class="note"></div>
     <div style="overflow-x:auto"><table class="gr" id="px-table"><caption class="sr">Purchases</caption><thead id="px-head"></thead><tbody id="px-body"></tbody></table></div>
     <p><button type="button" class="act no-print" id="px-more" hidden>Show 200 more</button></p>
-    <p class="note" id="px-note"></p>`));
-  const $ = id => sec.querySelector("#" + id);
+    <p class="note" id="px-note"></p>`);
+  const $ = id => host.querySelector("#" + id);
   const cell = (c, v) => {
     if (v == null || v === "") return c.kind === "change" ? "—" : "";
     switch (c.kind) {
@@ -103,7 +106,7 @@ function buildPurchasesView(scope) {
     st.res = res;
     const t = res.totals;
     $("px-scope").textContent = scope
-      ? `Period and funds follow the Explore the ledger bar (${scope.text()}), by purchase order creation date. "All time" also includes order lines older than the first ledger date, so these totals can be larger than the ledger's.`
+      ? `Period and fund follow the bar above (${scope.text()}), by purchase order creation date. "All time" also includes order lines older than the first ledger date, so these totals can be larger than the ledger's.`
       : "No ledger was loaded, so there is no period or fund choice: every order line is shown.";
     $("px-strip").innerHTML = [["Order lines", t.lines.toLocaleString()], ["Goods", usd(t.goods)], ["Sales tax", usd(t.tax) + (t.taxPct == null ? "" : ` (${pct(t.taxPct, 1)} of goods)`)],
       ["Freight and shipping", usd(t.freight)], ["Total", usd(t.total)]].map(([k, v]) => `<div class="kpi"><div class="l">${esc(k)}</div><div class="v" style="font-size:18px">${esc(v)}</div></div>`).join("");
@@ -111,12 +114,10 @@ function buildPurchasesView(scope) {
     $("px-count").textContent = `${res.rows.length.toLocaleString()} ${what}${res.rows.length > st.shown ? `; showing the first ${st.shown.toLocaleString()}` : ""}. The totals above cover all ${t.lines.toLocaleString()} matching order lines.`;
     drawHead(res); drawBody(res);
     $("px-note").innerHTML = (st.view === "items" ? `A row is one item from one supplier (catalog number when the export has one, else the item description). Click a row, or press Enter on it, to list every order. Freight lines and lines with no unit price are left out of this view. A price change over +${esc(flags.up)}% or under ${esc(flags.down)}% is flagged "${esc(flags.label)}" because a different pack size or unit looks like a price change; check the order before relying on it. ` : "")
-      + "Amounts include sales tax; goods + sales tax + freight = total, as in the yearly table above."
+      + "Amounts include sales tax; goods + sales tax + freight = total, as in the yearly table in the full report."
       + (P.hidden_lines ? ` ${P.hidden_lines.toLocaleString()} order line${P.hidden_lines === 1 ? "" : "s"} charged to personnel accounts ${P.hidden_lines === 1 ? "is" : "are"} left out of this edition.` : "");
   }
-  let timer = null;
   $("px-view").addEventListener("change", e => { st.view = e.target.value; st.sort = null; st.shown = 200; st.open = new Set(); redraw(); });
-  $("px-q").addEventListener("input", e => { st.q = e.target.value; st.shown = 200; clearTimeout(timer); timer = setTimeout(redraw, 150); });
   $("px-head").addEventListener("click", e => {
     const b = e.target.closest("button.sortbtn");
     if (!b) return;
@@ -136,28 +137,34 @@ function buildPurchasesView(scope) {
   $("px-body").addEventListener("click", e => { const tr = e.target.closest("tr.drow"); if (tr) toggle(tr); });
   $("px-body").addEventListener("keydown", e => { const tr = e.target.closest("tr.drow"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(tr); } });
   $("px-more").addEventListener("click", () => { st.shown += 200; drawBody(st.res); $("px-count").textContent = $("px-count").textContent.replace(/; showing the first [\d,]+/, `; showing the first ${Math.min(st.shown, st.res.rows.length).toLocaleString()}`); });
-  $("px-csv").addEventListener("click", () => downloadCsv("purchases-" + st.view, E.purchaseRows(st.res)));
   redraw();
-  return { redraw };
+  return { redraw, setQuery: q => { st.q = q; st.shown = 200; redraw(); }, csvRows: () => E.purchaseRows(st.res), view: () => st.view };
 }
 
-/* ---------- the explorer: period bar, pivot table, statement, transactions grid, notes ---------- */
+/* ---------- the Explore panel: fund cards, period, tabs ---------- */
+let exploreApi = null;   // {open(tab)}: set once the panel is built; the navigation and in-page links use it
 function buildExplorer() {
-  const X = D.explorer;
-  if (!X) return;
-  const staff = !!M.staff, E = Explorer;
-  const lines = E.assignKeys(E.decode(X));
+  const X = D.explorer, P = D.purchase_x, E = Explorer;
+  if (!X && !P) return [];
+  const staff = !!M.staff;
+  const lines = X ? E.assignKeys(E.decode(X)) : [];
   xLines = lines;
-  const nFunds = X.funds.length;
+  const funds = X ? X.funds : [], nFunds = funds.length;
   const fundLabels = {};
-  X.funds.forEach(f => { fundLabels[f] = M.funds[f] || f; });
+  funds.forEach(f => { fundLabels[f] = M.funds[f] || f; });
   const FREE_TEXT = new Set(["supplier", "journal", "ldesc"]);   // free text is never carried in the staff edition
   const gridCols = E.GRID_COLUMNS.filter(c => !(staff && FREE_TEXT.has(c.id)));
   const dims = E.DIMENSIONS.filter(d => !(staff && (d.id === "vendor" || d.id === "cycle")));
   const hasVendors = !staff && lines.some(l => l.supplier);
+  const hasAssessment = !!(X && F && F.assessment && (F.assessment.by_month || []).length);
+  const TABS = [
+    ...(X ? ["statement", "transactions", "analyze"] : []), ...(P ? ["purchases"] : []), ...(hasAssessment ? ["assessment"] : []),
+  ];
+  const TAB_LABEL = Object.fromEntries(Nav.EXPLORE_TABS.map(t => [t.tab, t.label]));
 
   /* notes and renamed vendors live in this browser only */
-  const storeKey = "ucdcf:" + X.store_id + ":" + (staff ? "staff" : "full");
+  const edition = staff ? "staff" : "full";
+  const storeKey = "ucdcf:" + (X ? X.store_id : M.core_name) + ":" + edition;
   let store = { notes: {}, vendors: {} }, storeOK = true;
   try { const t = localStorage.getItem(storeKey); if (t) { const r = E.readNotesFile(t); if (r.ok) store = { notes: r.notes, vendors: r.vendors }; } } catch (e) { storeOK = false; }
   function saveStore() {
@@ -165,43 +172,61 @@ function buildExplorer() {
     catch (e) { storeOK = false; }
     storeNote();
   }
+  /* the view you left (tab and pivot choices) is remembered too, apart from the notes */
+  const uiKey = "ucdcf-ui:" + (X ? X.store_id : M.core_name) + ":" + edition;
 
-  const complete = X.complete_fys || [];
+  const presets = X ? E.presetPeriods(X.data_min, X.data_max, X.coverage) : [];
+  const complete = X ? (X.complete_fys || []) : [];
   const startPreset = complete.length ? "fy" + complete[complete.length - 1] : "all";
-  const presets = E.presetPeriods(X.data_min, X.data_max, X.coverage);
   const S = {
-    from: "", to: "", funds: new Set(X.funds),
-    pv: { dim: "category", split: "fy", measure: "opcost", roles: "all", pct: false, sort: null, open: new Set(), more: {}, res: null },
-    gr: { q: "", colf: {}, cols: ["date", "fund", "account", "desc", "category", "supplier", "ldesc", "amount", "note"].filter(c => gridCols.some(g => g.id === c)),
+    tab: TABS[0], fund: "all", from: "", to: "", q: { tx: "", pu: "" },
+    pv: { dim: "category", split: "fy", measure: "opcost", roles: "all", pct: false, sort: null, open: new Set(), sel: new Set(), more: {}, res: null, lists: new Set() },
+    gr: { colf: {}, cols: ["date", "fund", "account", "desc", "category", "supplier", "ldesc", "amount", "note"].filter(c => gridCols.some(g => g.id === c)),
       sort: { col: "date", dir: -1 }, shown: 200, focus: null, rows: [] },
   };
-  const ctx = () => ({ coverage: X.coverage, fundLabels, cycleLabels: X.cycle_labels || {}, renames: store.vendors });
-  const filt = extra => ({ funds: [...S.funds], nFunds, roles: "all", dataMin: X.data_min, dataMax: X.data_max, ...extra });
+  const curFunds = () => (S.fund === "all" ? funds : [S.fund]);
+  const ctx = () => ({ coverage: X && X.coverage, fundLabels, cycleLabels: (X && X.cycle_labels) || {}, renames: store.vendors });
+  const filt = extra => ({ funds: curFunds(), nFunds, roles: "all", dataMin: X.data_min, dataMax: X.data_max, ...extra });
   const money = (v, m) => (m === false ? Math.round(v).toLocaleString() : usd(v));
   const optionList = (list, cur) => list.map(o => `<option value="${esc(o.id)}"${o.id === cur ? " selected" : ""}>${esc(o.label)}</option>`).join("");
+  const periodOK = () => !!X && !!E.parseISO(S.from) && !!E.parseISO(S.to) && S.from <= S.to;
 
-  /* ===== the period and fund bar ===== */
-  const sx = section("explore", "Explore the ledger",
-    "Pick a period and funds once; the pivot table, statement and transactions below all follow. Everything is worked out in this page from the ledger lines it carries. Nothing is sent anywhere.");
-  sx.classList.add("xsec");
-  sx.appendChild(el("div", { className: "xbar" }, `
-    <div class="xrow">
-      <label for="x-from">From <input type="date" id="x-from"></label>
-      <label for="x-to">To <input type="date" id="x-to"></label>
+  /* ===== the panel ===== */
+  const panel = el("section", { id: "explore", className: "xsec" });
+  panel.setAttribute("aria-labelledby", "x-h");
+  panel.innerHTML = `<h2 id="x-h">Explore your data</h2>
+    <p class="lede">One place to dig into the numbers, with nothing to load and nothing sent anywhere. ${X ? "Pick a fund and a period; every tab below follows them. " : ""}Use the search box to find lines, and the tabs to change how you look at them.</p>
+    <div class="xbar" id="x-bar">
+      ${X ? `<div class="fcards" id="x-cards" role="group" aria-label="Choose a fund"></div>
+      <p class="note" id="x-cardnote"></p>
+      <div class="xrow">
+        <label for="x-from">From <input type="date" id="x-from"></label>
+        <label for="x-to">To <input type="date" id="x-to"></label>
+        <div class="toggle" id="x-presets" role="group" aria-label="One-click periods"></div>
+      </div>` : ""}
+      <div class="xrow"><label for="x-q">Search <input type="search" id="x-q" class="wide"></label><span class="note" id="x-qhelp"></span></div>
+      <div id="x-warn" class="banner info" role="status" hidden></div>
     </div>
-    <div class="toggle" id="x-presets" role="group" aria-label="One-click periods"></div>
-    <fieldset class="xfunds"><legend>Funds</legend>${X.funds.map((f, i) => `<label><input type="checkbox" class="x-fund" value="${esc(f)}" checked> ${esc(fundLabels[f])}</label>`).join(" ")}</fieldset>
-    <div id="x-warn" class="banner info" role="status" hidden></div>
-    <div class="xrow no-print">
-      <button type="button" class="act" id="x-print">Print or save as PDF</button>
-      <button type="button" class="act" id="x-export">Export notes</button>
-      <input type="file" id="x-import" accept=".json,application/json" class="sr-focus"><label class="act filebtn" for="x-import">Import notes</label>
+    <div class="tabrow no-print">
+      <div role="tablist" id="x-tabs" aria-label="Explore views">${TABS.map(t => `<button type="button" role="tab" id="tab-${t}" data-tab="${t}" aria-controls="tp-${t}" aria-selected="false" tabindex="-1">${esc(TAB_LABEL[t])}</button>`).join("")}</div>
+      <div class="tabtools">
+        <button type="button" class="act" id="x-csv">Download CSV</button>
+        <button type="button" class="act" id="x-print">Print or save as PDF</button>
+        <details class="notesmenu"><summary>Notes</summary><div>
+          <p class="note" id="x-store-note"></p>
+          <button type="button" class="act" id="x-export">Export notes</button>
+          <input type="file" id="x-import" accept=".json,application/json" class="sr-focus"><label class="act filebtn" for="x-import">Import notes</label>
+        </div></details>
+      </div>
     </div>
-    <p class="note" id="x-store-note"></p>
-    <p class="note printonly" id="x-printhead"></p>`));
-  const $ = id => document.getElementById(id);
+    <p class="note printonly" id="x-printhead"></p>
+    ${TABS.map(t => `<div role="tabpanel" id="tp-${t}" aria-labelledby="tab-${t}" hidden></div>`).join("")}`;
+  const mount = document.getElementById("explore-mount");
+  mount.replaceWith(panel);
+  const $ = id => panel.querySelector("#" + id);
+  const tp = t => panel.querySelector("#tp-" + t);
   const periodText = () => `${S.from} to ${S.to}`;
-  const fundText = () => (S.funds.size === nFunds ? "all funds" : S.funds.size ? [...S.funds].map(f => fundLabels[f]).join(", ") : "no fund chosen");
+  const fundText = () => (S.fund === "all" ? "all funds" : fundLabels[S.fund]);
 
   function storeNote(msg) {
     const n = Object.keys(store.notes).length, v = Object.keys(store.vendors).length;
@@ -209,166 +234,108 @@ function buildExplorer() {
       + (storeOK ? `Now saved: ${n} note${n === 1 ? "" : "s"}${staff ? "" : ` and ${v} renamed vendor${v === 1 ? "" : "s"}`}. ` : `<span class="neg">This browser is not letting the page save anything (a private window can do that), so notes will be lost when you close it. Use Export notes to keep them.</span> `)
       + `Export notes saves a small file you can keep or open in another browser with Import notes. ${msg ? `<span role="status"><b>${esc(msg)}</b></span>` : ""}`;
   }
+
+  /* ===== tabs: one view at a time, remembered in the address and in this browser ===== */
+  const dirty = new Set(TABS);
+  const draw = {};
+  function saveUi() {
+    try { localStorage.setItem(uiKey, JSON.stringify({ tab: S.tab, dim: S.pv.dim, split: S.pv.split, measure: S.pv.measure, roles: S.pv.roles, pct: S.pv.pct ? "1" : "0" })); } catch (e) { /* not saved: fine */ }
+  }
+  function writeHash() {
+    const p = { dim: S.pv.dim, split: S.pv.split, measure: S.pv.measure, roles: S.pv.roles, pct: S.pv.pct ? "1" : "0" };
+    if (X) { if (S.fund !== "all") p.fund = S.fund; p.from = S.from; p.to = S.to; }
+    if (S.tab !== "analyze") for (const k of ["dim", "split", "measure", "roles", "pct"]) delete p[k];
+    try { history.replaceState(null, "", E.encodeHash(S.tab, p)); } catch (e) { /* a file opened some odd way: the address just isn't updated */ }
+  }
+  const OPENS_TX = "Typing here opens the Transactions tab with your search.";
+  const TAB_HELP = { statement: OPENS_TX, transactions: "Words must all match; use \"an exact phrase\" and -word to leave one out.", analyze: OPENS_TX,
+    purchases: "Words must all match; use \"an exact phrase\" and -word to leave one out.", assessment: OPENS_TX };
+  function setSearchBox() {
+    const box = $("x-q"), buying = S.tab === "purchases";
+    box.value = buying ? S.q.pu : S.q.tx;
+    box.placeholder = buying ? 'microtubes "sequencing grade" -acme' : 'lab supplies "service contract" -freight';
+    box.setAttribute("aria-label", buying ? "Search purchases" : "Search ledger lines");
+    $("x-qhelp").textContent = (buying ? "Searching purchases. " : "Searching ledger lines. ") + (TAB_HELP[S.tab] || "");
+  }
+  function selectTab(t, opts) {
+    if (!TABS.includes(t)) return;
+    S.tab = t;
+    for (const b of panel.querySelectorAll('#x-tabs [role="tab"]')) { const on = b.dataset.tab === t; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; }
+    for (const k of TABS) tp(k).hidden = k !== t;
+    setSearchBox();
+    drawActive();
+    saveUi(); writeHash();
+    if (opts && opts.focus) panel.querySelector(`#tab-${t}`).focus();
+  }
+  function drawActive() { if (dirty.has(S.tab)) { dirty.delete(S.tab); draw[S.tab](); } }
+  $("x-tabs").addEventListener("click", e => { const b = e.target.closest("[role=tab]"); if (b) selectTab(b.dataset.tab); });
+  $("x-tabs").addEventListener("keydown", e => {
+    const i = TABS.indexOf(S.tab);
+    const to = { ArrowRight: (i + 1) % TABS.length, ArrowLeft: (i + TABS.length - 1) % TABS.length, Home: 0, End: TABS.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); selectTab(TABS[to], { focus: true });
+  });
+  function showLines(focus) {
+    S.gr.focus = focus; S.gr.shown = 200;
+    dirty.add("transactions");
+    selectTab("transactions");
+    if (panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /* ===== fund cards, period ===== */
+  function drawCards() {
+    if (!X) return;
+    if (!periodOK()) { $("x-cards").innerHTML = ""; return; }
+    const nets = E.fundNets(lines, { funds, from: S.from, to: S.to, dataMin: X.data_min, dataMax: X.data_max });
+    const stAll = E.statement(lines, { from: S.from, to: S.to, filter: { funds, nFunds, roles: "all", dataMin: X.data_min, dataMax: X.data_max }, ctx: ctx(), fyOpening: X.fy_opening, yearTotals: !!X.year_total_rows });
+    const fundNote = staff && nFunds > 1 ? "net before personnel costs" : "net for the period";
+    const card = (id, name, code, net, closing, note) => `<button type="button" class="fcard${S.fund === id ? " on" : ""}" data-fund="${esc(id)}" aria-pressed="${S.fund === id}">
+      <span class="fn">${esc(name)}</span>${code ? `<span class="fc">${esc(code)}</span>` : ""}
+      <span class="fv ${cls(net)}">${usd(net)}</span><span class="fs">${note || "net for the period"}${closing != null ? ` · closing ${usd(closing)}` : ""}</span></button>`;
+    $("x-cards").innerHTML = card("all", "All funds", nFunds > 1 ? "combined" : "", nets.all.net, stAll.closing)
+      + (nFunds > 1 ? funds.map(f => card(f, fundLabels[f], fundLabels[f] === f ? "" : f, nets.byFund[f].net, null, fundNote)).join("") : "");
+    $("x-cardnote").textContent = "Net is money in minus money out for the period (a surplus is positive). A closing balance appears only where the Department P&L supports it, and only for all funds together."
+      + (staff && nFunds > 1 ? " In this edition personnel is carried as yearly totals for all funds together, so the funds above do not add up to the combined figure." : "");
+  }
   function drawBar() {
-    $("x-from").value = S.from; $("x-to").value = S.to;
-    $("x-presets").innerHTML = presets.map(p => `<button type="button" data-id="${esc(p.id)}" aria-pressed="${p.from === S.from && p.to === S.to}" class="${p.from === S.from && p.to === S.to ? "on" : ""}">${esc(p.label)}</button>`).join("");
-    const msgs = [];
-    if (!E.parseISO(S.from) || !E.parseISO(S.to)) msgs.push("Enter a valid From and To date.");
-    else if (S.from > S.to) msgs.push("From is after To, so no lines are chosen.");
-    else { const w = E.partialWarning(S.from, S.to, X.coverage); if (w) msgs.push(w); }
-    if (!S.funds.size) msgs.push("Choose at least one fund.");
-    const w = $("x-warn");
-    w.hidden = !msgs.length; w.textContent = msgs.join(" ");
-    $("x-printhead").textContent = `Period ${periodText()} · ${fundText()} · ${M.core_name} · generated ${M.generated}`;
+    if (X) {
+      $("x-from").value = S.from; $("x-to").value = S.to;
+      $("x-presets").innerHTML = presets.map(p => `<button type="button" data-id="${esc(p.id)}" aria-pressed="${p.from === S.from && p.to === S.to}" class="${p.from === S.from && p.to === S.to ? "on" : ""}">${esc(p.label)}</button>`).join("");
+      const msgs = [];
+      if (!E.parseISO(S.from) || !E.parseISO(S.to)) msgs.push("Enter a valid From and To date.");
+      else if (S.from > S.to) msgs.push("From is after To, so no lines are chosen.");
+      else { const w = E.partialWarning(S.from, S.to, X.coverage); if (w) msgs.push(w); }
+      const w = $("x-warn");
+      w.hidden = !msgs.length; w.textContent = msgs.join(" ");
+    }
+    $("x-printhead").textContent = `${TAB_LABEL[S.tab]} · ${X ? `Period ${periodText()} · ${fundText()} · ` : ""}${M.core_name} · generated ${M.generated}`;
+    drawCards();
   }
-  function setPeriod(from, to) { S.from = from; S.to = to; S.pv.open = new Set(); S.gr.shown = 200; redrawAll(); }
+  function redrawAll() { drawBar(); TABS.forEach(t => dirty.add(t)); drawActive(); writeHash(); }
+  function setPeriod(from, to) { S.from = from; S.to = to; S.pv.open = new Set(); S.pv.sel = new Set(); S.pv.lists = new Set(); S.gr.shown = 200; redrawAll(); }
   function usePreset(id) { const p = presets.find(x => x.id === id); if (p) setPeriod(p.from, p.to); }
-  $("x-presets").addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) usePreset(b.dataset.id); });
-  ["x-from", "x-to"].forEach(id => $(id).addEventListener("change", () => setPeriod($("x-from").value, $("x-to").value)));
-  sx.querySelectorAll(".x-fund").forEach(c => c.addEventListener("change", () => {
-    if (c.checked) S.funds.add(c.value); else S.funds.delete(c.value);
-    S.pv.open = new Set(); S.gr.shown = 200; redrawAll();
-  }));
-  $("x-print").addEventListener("click", () => { document.body.classList.add("print-x"); window.print(); });
-  window.addEventListener("afterprint", () => document.body.classList.remove("print-x"));
-  $("x-export").addEventListener("click", () => downloadFile(`${slug(M.short_name)}-notes-${M.generated}${staff ? "-staff" : ""}.json`,
-    JSON.stringify(E.makeNotesFile(store, { core: M.core_name, staff, date: M.generated }), null, 1), "application/json", false));
-  $("x-import").addEventListener("change", async e => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    const text = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsText(f); }).catch(() => null);
-    const r = text == null ? { ok: false, error: "That file could not be read." } : E.readNotesFile(text);
-    e.target.value = "";
-    if (!r.ok) { storeNote(r.error); return; }
-    store = E.mergeStores(store, { notes: r.notes, vendors: staff ? {} : r.vendors });
-    saveStore();
-    storeNote(`Imported ${Object.keys(r.notes).length} notes${staff ? "" : ` and ${Object.keys(r.vendors).length} vendor names`}.`);
-    drawPivot(); drawGrid(); drawVendors();
-  });
-
-  /* ===== analyze: pivot table ===== */
-  const PRESETS = [
-    { label: "Operating costs by category by fiscal year", dim: "category", split: "fy", measure: "opcost", roles: "all", period: "all" },
-    { label: "Payroll by pay cycle by fiscal year", dim: "cycle", split: "fy", measure: "opcost", roles: "all", period: "all", full: true },
-    { label: "Top vendors", dim: "vendor", split: "none", measure: "opcost", roles: "all", period: "last12", full: true },
-    { label: "Category vs a year earlier", dim: "category", split: "yoy", measure: "opcost", roles: "all", period: "last12" },
-    { label: "Revenue by category by month", dim: "category", split: "month", measure: "in", roles: "income", period: "last12" },
-  ].filter(p => !(staff && p.full) && !(p.dim === "vendor" && !hasVendors));
-  const sp = section("analyze", "Analyze: pivot table",
-    "Group the ledger lines any way you like, optionally split into columns, and click a row to see the lines behind it. Click a column heading to sort.");
-  sp.classList.add("xsec");
-  sp.appendChild(el("div", null, `
-    <div class="toggle no-print" id="pv-presets" role="group" aria-label="Ready-made tables">${PRESETS.map((p, i) => `<button type="button" data-i="${i}">${esc(p.label)}</button>`).join("")}</div>
-    <div class="xrow no-print">
-      <label for="pv-dim">Group by <select id="pv-dim">${optionList(dims, S.pv.dim)}</select></label>
-      <label for="pv-split">Split columns by <select id="pv-split">${optionList(E.SPLITS, S.pv.split)}</select></label>
-      <label for="pv-measure">Measure <select id="pv-measure">${optionList(E.MEASURES, S.pv.measure)}</select></label>
-      <label for="pv-roles">Lines <select id="pv-roles"><option value="all">All lines</option><option value="expense">Expense accounts only</option><option value="income">Revenue accounts only</option></select></label>
-      <label class="chk"><input type="checkbox" id="pv-pct"> Percentages only</label>
-      <button type="button" class="act" id="pv-csv">Download CSV</button>
-    </div>
-    <p class="note" id="pv-def"></p>
-    <div id="pv-notes" class="note"></div>
-    <div id="pv-out" style="overflow-x:auto"></div>`));
-  const DEFINITIONS = {
-    opcost: "Operating costs, net of credits: expense accounts (class 5), with credits such as vacation usage netted against costs. Revenue, the campus income assessment, bad-debt write-offs, appropriations and other transfers are not included. This is the same total as \"Total expense\" in the overview.",
-    out: "Money out: every line that is a debit, as posted, before any credits are netted. The carry-forward account is left out.",
-    in: "Money in: every line that is a credit, as posted. The carry-forward account is left out.",
-    net: "Net: money in minus money out. The carry-forward account is left out.",
-    count: "Number of ledger lines.",
-  };
-  function pivotOpts() {
-    const o = S.pv;
-    return { dim: o.dim, split: o.split, measure: o.measure, percentOnly: o.pct, from: S.from, to: S.to, filter: filt({ roles: o.roles }), ctx: ctx() };
-  }
-  function fmtCell(v, res, col) {
-    if (v == null) return "—";
-    if (res.percentOnly) return col && col.computed ? (v * 100).toFixed(1) + " pts" : pct(v, 1);
-    if (col && col.pct) return (v * 100).toFixed(0) + "%";
-    return money(v, res.money);
-  }
-  function drawPivot() {
-    const o = S.pv;
-    $("pv-def").textContent = (DEFINITIONS[o.measure] || "") + (o.pct ? " Percentages only: every figure is a share of its column's total, no dollar amount is shown, and rows cannot be opened." : "");
-    if (!E.parseISO(S.from) || !E.parseISO(S.to) || S.from > S.to) { $("pv-out").innerHTML = ""; $("pv-notes").textContent = ""; return; }
-    let res = E.pivot(lines, pivotOpts());
-    if (o.sort) res = E.sortPivot(res, o.sort);
-    o.res = res;
-    const extra = o.dim === "vendor" && !hasVendors ? ["This ledger carries no supplier names. The standard GL Transaction Listing has none; the GL and Subledger Detail export does."] : [];
-    $("pv-notes").innerHTML = [...res.notes, ...extra].map(n => esc(n)).join("<br>");
-    if (!res.rows.length) { $("pv-out").innerHTML = `<p class="note">No lines match this period, these funds and this choice of lines.</p>`; return; }
-    const canOpen = !res.percentOnly;
-    const sortBtn = (col, text, extra) => {
-      const on = o.sort && o.sort.col === col;
-      return `<th scope="col" class="${extra || ""}" aria-sort="${on ? (o.sort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="sortbtn" data-col="${esc(col)}">${esc(text)}${on ? (o.sort.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
-    };
-    const dimLabel = (dims.find(d => d.id === o.dim) || {}).label || "Group";
-    const nCols = res.columns.length + 1 + (res.showTotal ? 1 : 0) + (res.showShare ? 1 : 0);
-    let h = `<table class="pv"><caption class="sr">Pivot table, ${esc(dimLabel)}</caption><thead><tr>${sortBtn("label", dimLabel)}${res.columns.map((c, j) => sortBtn(j, c.label, "num")).join("")}${res.showTotal ? sortBtn("total", res.percentOnly ? "Total" : "Total", "num") : ""}${res.showShare ? sortBtn("share", "Share", "num") : ""}</tr></thead><tbody>`;
-    const shown = res.rows.slice(0, 400);
-    shown.forEach((r, i) => {
-      const open = canOpen && o.open.has(r.key);
-      h += `<tr class="${canOpen ? "click" : ""}" data-i="${i}" ${canOpen ? `tabindex="0" role="button" aria-expanded="${open}" aria-label="${esc(r.label)}: show the lines"` : ""}><td>${esc(r.label)}</td>${r.cells.map((v, j) => `<td class="num ${v != null && v < 0 && !res.percentOnly ? "neg" : ""}">${fmtCell(v, res, res.columns[j])}</td>`).join("")}${res.showTotal ? `<td class="num"><b>${fmtCell(r.total, res)}</b></td>` : ""}${res.showShare ? `<td class="num">${r.share == null ? "—" : pct(r.share, 1)}</td>` : ""}</tr>`;
-      if (open) h += `<tr class="detail"><td colspan="${nCols}">${drillHTML(r)}</td></tr>`;
+  if (X) {
+    $("x-presets").addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) usePreset(b.dataset.id); });
+    ["x-from", "x-to"].forEach(id => $(id).addEventListener("change", () => setPeriod($("x-from").value, $("x-to").value)));
+    $("x-cards").addEventListener("click", e => {
+      const b = e.target.closest("button[data-fund]");
+      if (!b) return;
+      S.fund = b.dataset.fund; S.pv.open = new Set(); S.pv.sel = new Set(); S.pv.lists = new Set(); S.gr.shown = 200;
+      redrawAll();
+      const again = panel.querySelector(`#x-cards button[data-fund="${CSS.escape(S.fund)}"]`);
+      if (again) again.focus();
     });
-    h += `<tr class="total"><td><b>Total</b></td>${res.totals.cells.map((v, j) => `<td class="num"><b>${fmtCell(v, res, res.columns[j])}</b></td>`).join("")}${res.showTotal ? `<td class="num"><b>${fmtCell(res.totals.total, res)}</b></td>` : ""}${res.showShare ? `<td class="num"><b>${res.totals.total == null ? "—" : "100.0%"}</b></td>` : ""}</tr></tbody></table>`;
-    if (res.rows.length > shown.length) h += `<p class="note">Showing the ${shown.length} largest of ${res.rows.length} rows; Download CSV has them all. Totals include every row.</p>`;
-    $("pv-out").innerHTML = h;
   }
-  function drillHTML(r) {
-    const all = (r.members || []).map(i => lines[i]).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.i - b.i));
-    const n = S.pv.more[r.key] || 100, rows = all.slice(0, n);
-    return `<div class="note">${all.length} line${all.length === 1 ? "" : "s"} in the selected period${all.length > n ? `, newest ${n} shown` : ""}.</div><table><thead><tr><th scope="col">Date</th><th scope="col">Account</th>${staff ? "" : `<th scope="col">Supplier</th><th scope="col">Line description</th>`}<th scope="col" class="num">Amount</th><th scope="col">Note</th></tr></thead><tbody>`
-      + rows.map(l => `<tr><td>${esc(l.agg ? "FY" + l.fy + " total" : l.date)}</td><td>${esc(l.account ? l.account + " " + l.desc : l.desc)}</td>${staff ? "" : `<td>${esc(E.cellText(l, "supplier", { renames: store.vendors }))}</td><td>${esc(l.ldesc)}</td>`}<td class="num">${usd2(l.amount)}</td><td>${esc(store.notes[l.key] || "")}</td></tr>`).join("")
-      + `</tbody></table>` + (all.length > n ? `<button type="button" class="act more" data-key="${esc(r.key)}">Show 100 more</button>` : "");
-  }
-  function toggleRow(tr) {
-    const r = S.pv.res.rows[+tr.dataset.i];
-    if (!r || S.pv.pct) return;
-    if (S.pv.open.has(r.key)) S.pv.open.delete(r.key); else S.pv.open.add(r.key);
-    drawPivot();
-    const again = $("pv-out").querySelector(`tr.click[data-i="${tr.dataset.i}"]`);
-    if (again) again.focus();
-  }
-  $("pv-out").addEventListener("click", e => {
-    const sb = e.target.closest("button.sortbtn"), more = e.target.closest("button.more"), tr = e.target.closest("tr.click");
-    if (sb) {
-      const col = sb.dataset.col === "label" || sb.dataset.col === "total" || sb.dataset.col === "share" ? sb.dataset.col : +sb.dataset.col;
-      const cur = S.pv.sort;
-      S.pv.sort = cur && cur.col === col ? { col, dir: -cur.dir } : { col, dir: col === "label" ? 1 : -1 };
-      drawPivot();
-    } else if (more) { S.pv.more[more.dataset.key] = (S.pv.more[more.dataset.key] || 100) + 100; drawPivot(); }
-    else if (tr && !e.target.closest(".detail")) toggleRow(tr);
-  });
-  $("pv-out").addEventListener("keydown", e => {
-    const tr = e.target.closest && e.target.closest("tr.click");
-    if (tr && e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleRow(tr); }
-  });
-  [["pv-dim", "dim"], ["pv-split", "split"], ["pv-measure", "measure"], ["pv-roles", "roles"]].forEach(([id, k]) => $(id).addEventListener("change", e => {
-    S.pv[k] = e.target.value; S.pv.sort = null; S.pv.open = new Set(); drawPivot();
-  }));
-  $("pv-pct").addEventListener("change", e => { S.pv.pct = e.target.checked; S.pv.open = new Set(); drawPivot(); });
-  $("pv-presets").addEventListener("click", e => {
-    const b = e.target.closest("button[data-i]");
-    if (!b) return;
-    const p = PRESETS[+b.dataset.i];
-    Object.assign(S.pv, { dim: p.dim, split: p.split, measure: p.measure, roles: p.roles, sort: null, open: new Set() });
-    $("pv-dim").value = p.dim; $("pv-split").value = p.split; $("pv-measure").value = p.measure; $("pv-roles").value = p.roles;
-    usePreset(p.period);
-  });
-  $("pv-csv").addEventListener("click", () => {
-    if (!S.pv.res) return;
-    downloadCsv("pivot" + (S.pv.pct ? "-percent" : ""), E.pivotRows(S.pv.res, (dims.find(d => d.id === S.pv.dim) || {}).label || "Group"));
-  });
 
-  /* ===== statement ===== */
-  const ss = section("statement", "Statement for the chosen period",
-    "Money in, money out and net for the period and funds above, month by month and by category. Click a month or a category to list its lines in the transactions grid.");
-  ss.classList.add("xsec");
-  ss.appendChild(el("div", null, `<p class="no-print"><button type="button" class="act" id="st-csv">Download CSV</button></p><div id="st-out"></div>`));
-  let lastStatement = null;
+  /* ===== statement tab ===== */
+  let lastStatement = null, stChart = null;
+  if (X) {
+    tp("statement").innerHTML = `<p class="tabintro">See money in, money out and the balance for the period and fund above, month by month. Click a month, a bar in the chart or a category to see the lines behind it.</p><div id="st-out"></div>`;
+    draw.statement = drawStatement;
+  }
   function drawStatement() {
-    if (!E.parseISO(S.from) || !E.parseISO(S.to) || S.from > S.to) { $("st-out").innerHTML = ""; return; }
+    if (stChart) { stChart.destroy(); stChart = null; }
+    if (!periodOK()) { $("st-out").innerHTML = ""; return; }
     const st = E.statement(lines, { from: S.from, to: S.to, filter: filt({ roles: "all" }), ctx: ctx(), fyOpening: X.fy_opening, yearTotals: !!X.year_total_rows });
     lastStatement = st;
     const kpi = (l, v, n, c) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v ${c || ""}">${v}</div><div class="n">${esc(n || "")}</div></div>`;
@@ -377,30 +344,46 @@ function buildExplorer() {
       ? `<p class="note">Balances come from the Department P&amp;L's balance for the start of the fiscal year, rolled forward with the ledger's lines, for all of the core's funds together. Surplus is positive.</p>`
       : `<p class="note"><b>No opening or closing balance.</b> ${esc(st.balanceWhy)}</p>`;
     if (st.aggExcluded) h += `<p class="note">Yearly personnel totals are left out: this period or fund choice does not cover whole fiscal years for all funds.</p>`;
+    h += `<div id="st-chartbox"></div>`;
     const rowAttrs = (kind, key) => `class="click" tabindex="0" role="button" data-kind="${kind}" data-key="${esc(key)}"`;
-    h += `<div class="grid g2"><div><h4>By month</h4><table><thead><tr><th scope="col">Month</th><th scope="col" class="num">In</th><th scope="col" class="num">Out</th><th scope="col" class="num">Net</th></tr></thead><tbody>`
+    const bars = (list, kind) => {
+      const mx = Math.max(0, ...list.map(r => r.value)) || 1;
+      return `<table><tbody>${list.map(r => `<tr ${rowAttrs(kind, r.key)}><td>${esc(r.label)}</td><td class="barcell"><span class="hbar ${kind === "in" ? "in" : "out"}" aria-hidden="true"><i style="width:${(r.value / mx * 100).toFixed(1)}%"></i></span></td><td class="num">${usd(r.value)}</td></tr>`).join("") || `<tr><td class="note">Nothing ${kind === "in" ? "came in" : "went out"}.</td></tr>`}</tbody></table>`;
+    };
+    h += `<div class="grid g2"><div><h4>Month by month</h4><table><thead><tr><th scope="col">Month</th><th scope="col" class="num">In</th><th scope="col" class="num">Out</th><th scope="col" class="num">Net</th></tr></thead><tbody>`
       + st.months.map(m => `<tr ${m.key === "~" ? "" : rowAttrs("month", m.key)}><td>${esc(m.label)}</td><td class="num">${usd(m.in)}</td><td class="num">${usd(m.out)}</td><td class="num ${cls(m.net)}">${usd(m.net)}</td></tr>`).join("")
       + `<tr class="total"><td><b>Total</b></td><td class="num"><b>${usd(st.in)}</b></td><td class="num"><b>${usd(st.out)}</b></td><td class="num ${cls(st.net)}"><b>${usd(st.net)}</b></td></tr></tbody></table></div>`
-      + `<div><h4>Where it came from</h4><table><tbody>${st.came.map(r => `<tr ${rowAttrs("in", r.key)}><td>${esc(r.label)}</td><td class="num">${usd(r.value)}</td></tr>`).join("") || `<tr><td class="note">Nothing came in.</td></tr>`}</tbody></table>`
-      + `<h4>Where it went</h4><table><tbody>${st.went.map(r => `<tr ${rowAttrs("out", r.key)}><td>${esc(r.label)}</td><td class="num">${usd(r.value)}</td></tr>`).join("") || `<tr><td class="note">Nothing went out.</td></tr>`}</tbody></table></div></div>`;
+      + `<div><h4>Where it came from</h4>${bars(st.came, "in")}<h4>Where it went</h4>${bars(st.went, "out")}</div></div>`;
     $("st-out").innerHTML = h;
-  }
-  function focusGrid(focus) {
-    S.gr.focus = focus; S.gr.shown = 200; drawGrid();
-    const g = $("grid");
-    if (g.scrollIntoView) g.scrollIntoView({ behavior: "smooth", block: "start" });
+    const ms = st.months.filter(m => m.key !== "~");
+    if (ms.length && typeof Chart !== "undefined") {
+      const bal = [];
+      if (st.opening != null && st.months.length === ms.length) { let run = st.opening; for (const m of ms) { run += m.net; bal.push(run); } }
+      const ds = [{ type: "bar", label: "Money in", data: ms.map(m => m.in), backgroundColor: GOOD, borderRadius: 3 },
+        { type: "bar", label: "Money out", data: ms.map(m => m.out), backgroundColor: BAD, borderRadius: 3 }];
+      const scales = { y: moneyAxis(), x: { grid: { display: false } } };
+      if (bal.length) {
+        ds.push({ type: "line", label: "Running balance (right axis)", data: bal, borderColor: GOLD, backgroundColor: GOLD, yAxisID: "y2", tension: 0.25, pointRadius: 2 });
+        scales.y2 = { position: "right", ticks: { callback: v => usdk(v) }, grid: { drawOnChartArea: false } };
+      }
+      stChart = new Chart(canvas($("st-chartbox"), "short"), { type: "bar", data: { labels: ms.map(m => m.label), datasets: ds },
+        options: { maintainAspectRatio: false, scales, plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${usd(c.parsed.y)}` } } } } });
+      clickChart(stChart, i => { if (ms[i]) showLines({ month: ms[i].key, text: "Month: " + E.monthLabel(ms[i].key) }); });
+    }
   }
   function statementPick(tr) {
     const { kind, key } = tr.dataset;
-    focusGrid(kind === "month" ? { month: key, text: "Month: " + E.monthLabel(key) }
+    showLines(kind === "month" ? { month: key, text: "Month: " + E.monthLabel(key) }
       : { category: key, sign: kind, text: "Category: " + key + (kind === "in" ? " (money in)" : " (money out)") });
   }
-  $("st-out").addEventListener("click", e => { const tr = e.target.closest("tr.click"); if (tr) statementPick(tr); });
-  $("st-out").addEventListener("keydown", e => {
-    const tr = e.target.closest && e.target.closest("tr.click");
-    if (tr && e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); statementPick(tr); }
-  });
-  $("st-csv").addEventListener("click", () => {
+  if (X) {
+    $("st-out").addEventListener("click", e => { const tr = e.target.closest("tr.click"); if (tr) statementPick(tr); });
+    $("st-out").addEventListener("keydown", e => {
+      const tr = e.target.closest && e.target.closest("tr.click");
+      if (tr && e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); statementPick(tr); }
+    });
+  }
+  function statementCsv() {
     const st = lastStatement;
     if (!st) return;
     const rows = [["Statement", S.from + " to " + S.to, fundText()], []];
@@ -412,28 +395,29 @@ function buildExplorer() {
       [], ["Where it came from", "Amount"], ...st.came.map(r => [r.label, r.value]),
       [], ["Where it went", "Amount"], ...st.went.map(r => [r.label, r.value]));
     downloadCsv("statement", rows);
-  });
+  }
 
-  /* ===== transactions grid ===== */
-  const sg = section("grid", "Transactions",
-    "Every ledger line in the period and funds above. Search several words (all must match), put \"an exact phrase\" in quotes, and put a minus in front of a word to leave it out. Filter any column, sort by clicking its heading, and add a note to a line.");
-  sg.classList.add("xsec");
-  sg.appendChild(el("div", null, `
-    <div class="xrow no-print">
-      <label for="gr-q">Search <input type="search" id="gr-q" class="wide" placeholder='lab supplies "service contract" -freight'></label>
-      <details class="colpick"><summary>Columns</summary><div>${gridCols.map(c => `<label><input type="checkbox" class="gr-col" value="${esc(c.id)}"${S.gr.cols.includes(c.id) ? " checked" : ""}> ${esc(c.label)}</label>`).join("")}</div></details>
-      <button type="button" class="act" id="gr-clear">Clear search and filters</button>
-      <button type="button" class="act" id="gr-csv">Download CSV</button>
-    </div>
-    <div id="gr-chips"></div>
-    <div id="gr-count" class="note" role="status"></div>
-    <div style="overflow-x:auto"><table class="gr" id="gr-table"><thead id="gr-head"></thead><tbody id="gr-body"></tbody></table></div>
-    <p><button type="button" class="act no-print" id="gr-more" hidden>Show 200 more</button></p>
-    <details class="vnames no-print" id="vn" ${hasVendors ? "" : "hidden"}><summary>Vendor names</summary><div id="vn-body"></div></details>
-    <p class="note">Amounts are as posted: costs are positive and income is negative. Journal names and line descriptions are the ledger's own words.${staff ? " In the staff edition the lines carry no supplier, journal name or description, and personnel is not listed line by line." : ""}</p>`));
+  /* ===== transactions tab ===== */
+  let timer = null;
+  const later = fn => { clearTimeout(timer); timer = setTimeout(fn, 150); };
+  if (X) {
+    tp("transactions").innerHTML = `<p class="tabintro">Look through every ledger line in the period and fund above. Type in the search box at the top (every word must match; "an exact phrase" in quotes; a minus before a word leaves it out), filter any column, click a heading to sort, and add a note to a line.</p>
+      <div class="xrow no-print">
+        <details class="colpick"><summary>Columns</summary><div>${gridCols.map(c => `<label><input type="checkbox" class="gr-col" value="${esc(c.id)}"${S.gr.cols.includes(c.id) ? " checked" : ""}> ${esc(c.label)}</label>`).join("")}</div></details>
+        <button type="button" class="act" id="gr-clear">Clear search and filters</button>
+      </div>
+      <div id="gr-chips"></div>
+      <div id="gr-count" class="note" role="status"></div>
+      <div style="overflow-x:auto"><table class="gr" id="gr-table"><thead id="gr-head"></thead><tbody id="gr-body"></tbody></table></div>
+      <p><button type="button" class="act no-print" id="gr-more" hidden>Show 200 more</button></p>
+      <details class="vnames no-print" id="vn" ${hasVendors ? "" : "hidden"}><summary>Vendor names</summary><div id="vn-body"></div></details>
+      <p class="note">Amounts are as posted: costs are positive and income is negative. Journal names and line descriptions are the ledger's own words.${staff ? " In the staff edition the lines carry no supplier, journal name or description, and personnel is not listed line by line." : ""}</p>`;
+    draw.transactions = drawGrid;
+  }
   function gridSource() {
-    const f = filt({ roles: "all", from: S.from, to: S.to, excludeAgg: true });
     const fo = S.gr.focus;
+    if (fo && fo.ids) return [...fo.ids].map(i => lines[i]).filter(l => l && !l.agg);
+    const f = filt({ roles: "all", from: S.from, to: S.to, excludeAgg: true });
     if (fo) { if (fo.month) f.month = fo.month; if (fo.category) { f.category = fo.category; f.sign = fo.sign; } }
     return E.selectLines(lines, f).lines;
   }
@@ -458,72 +442,70 @@ function buildExplorer() {
   function drawGrid() {
     const cols = gridCols.filter(c => S.gr.cols.includes(c.id));
     drawGridHead();
-    const chips = $("gr-chips");
-    chips.innerHTML = S.gr.focus ? `<span class="chip">${esc(S.gr.focus.text)} <button type="button" class="chipx" aria-label="Remove this filter">×</button></span>` : "";
+    $("gr-chips").innerHTML = S.gr.focus ? `<span class="chip" role="status">Showing: ${esc(S.gr.focus.text)} <button type="button" class="chipx" aria-label="Remove this filter: ${esc(S.gr.focus.text)}">✕</button></span>` : "";
     drawGridBody(cols);
   }
   function drawGridBody(cols) {
     cols = cols || gridCols.filter(c => S.gr.cols.includes(c.id));
-    if (!E.parseISO(S.from) || !E.parseISO(S.to) || S.from > S.to) { $("gr-body").innerHTML = ""; $("gr-count").textContent = ""; $("gr-more").hidden = true; return; }
+    if (!S.gr.focus || !S.gr.focus.ids) { if (!periodOK()) { $("gr-body").innerHTML = ""; $("gr-count").textContent = ""; $("gr-more").hidden = true; return; } }
     const base = gridSource();
-    const rows = E.gridLines(base, { query: S.gr.q, colFilters: S.gr.colf, cols: gridCols.map(c => c.id), sort: S.gr.sort, ctx: { renames: store.vendors, notes: store.notes } });
+    const rows = E.gridLines(base, { query: S.q.tx, colFilters: S.gr.colf, cols: gridCols.map(c => c.id), sort: S.gr.sort, ctx: { renames: store.vendors, notes: store.notes } });
     S.gr.rows = rows;
     const shown = rows.slice(0, S.gr.shown);
     $("gr-body").innerHTML = shown.map(l => gridRowHTML(l, cols)).join("") || `<tr><td colspan="${cols.length}" class="note">No lines match.${staff && S.gr.focus && S.gr.focus.category ? " Personnel is shown as yearly totals only in this edition." : ""}</td></tr>`;
     const sum = rows.reduce((a, l) => a + l.amount, 0);
-    $("gr-count").textContent = `${rows.length.toLocaleString()} matching line${rows.length === 1 ? "" : "s"} of ${base.length.toLocaleString()} in the period${shown.length < rows.length ? `; showing the first ${shown.length.toLocaleString()}` : ""}. Total of matching lines: ${usd2(sum)}.`;
+    $("gr-count").textContent = `${rows.length.toLocaleString()} matching line${rows.length === 1 ? "" : "s"} of ${base.length.toLocaleString()} ${S.gr.focus && S.gr.focus.ids ? "chosen" : "in the period"}${shown.length < rows.length ? `; showing the first ${shown.length.toLocaleString()}` : ""}. Total of matching lines: ${usd2(sum)}.`;
     $("gr-more").hidden = shown.length >= rows.length;
   }
-  let timer = null;
-  const later = fn => { clearTimeout(timer); timer = setTimeout(fn, 150); };
-  $("gr-q").addEventListener("input", e => { S.gr.q = e.target.value; S.gr.shown = 200; later(() => drawGridBody()); });
-  $("gr-head").addEventListener("input", e => {
-    const i = e.target.closest("input[data-col]");
-    if (i) { S.gr.colf[i.dataset.col] = i.value; S.gr.shown = 200; later(() => drawGridBody()); }
-  });
-  $("gr-head").addEventListener("click", e => {
-    const b = e.target.closest("button.sortbtn");
-    if (!b) return;
-    const col = b.dataset.col, cur = S.gr.sort;
-    S.gr.sort = cur.col === col ? { col, dir: -cur.dir } : { col, dir: col === "amount" || col === "date" ? -1 : 1 };
-    drawGridHead(); drawGridBody();
-    const again = $("gr-head").querySelector(`button.sortbtn[data-col="${col}"]`);
-    if (again) again.focus();
-  });
-  sg.querySelectorAll(".gr-col").forEach(c => c.addEventListener("change", () => {
-    S.gr.cols = gridCols.filter(g => sg.querySelector(`.gr-col[value="${g.id}"]`).checked).map(g => g.id);
-    if (!S.gr.cols.length) { c.checked = true; S.gr.cols = [c.value]; }
-    drawGrid();
-  }));
-  $("gr-more").addEventListener("click", () => { S.gr.shown += 200; drawGridBody(); });
-  $("gr-clear").addEventListener("click", () => { S.gr.q = ""; S.gr.colf = {}; S.gr.focus = null; $("gr-q").value = ""; S.gr.shown = 200; drawGrid(); });
-  $("gr-chips").addEventListener("click", e => { if (e.target.closest(".chipx")) { S.gr.focus = null; drawGrid(); } });
-  $("gr-csv").addEventListener("click", () => {
+  function gridCsv() {
     const cols = gridCols.filter(c => S.gr.cols.includes(c.id)), cx = { renames: store.vendors, notes: store.notes };
     downloadCsv("transactions", [cols.map(c => c.label), ...S.gr.rows.map(l => cols.map(c => (c.id === "amount" ? l.amount : E.cellText(l, c.id, cx))))]);
-  });
-  /* a note is edited in place: a text box where the button was */
-  $("gr-body").addEventListener("click", e => {
-    const b = e.target.closest("button.notebtn"), save = e.target.closest("button.notesave"), cancel = e.target.closest("button.notecancel");
-    const cell = e.target.closest("td.notecell");
-    if (!cell) return;
-    if (b) {
-      const key = b.dataset.k;
-      cell.innerHTML = `<input type="text" class="noteinp" maxlength="500" aria-label="Note for this line" value="${esc(store.notes[key] || "")}" data-k="${esc(key)}"> <button type="button" class="act notesave">Save</button> <button type="button" class="act notecancel" data-k="${esc(key)}">Cancel</button>`;
-      cell.querySelector("input").focus();
-    } else if (save || cancel) {
-      const inp = cell.querySelector("input"), key = (inp || cancel).dataset.k, l = lines.find(x => x.key === key);
-      if (save) { const t = inp.value.trim(); if (t) store.notes[key] = t; else delete store.notes[key]; saveStore(); }
-      cell.innerHTML = noteCell(l);
-      cell.querySelector("button").focus();
-    }
-  });
-  $("gr-body").addEventListener("keydown", e => {
-    const inp = e.target.closest && e.target.closest("input.noteinp");
-    if (!inp) return;
-    if (e.key === "Enter") { e.preventDefault(); inp.parentElement.querySelector(".notesave").click(); }
-    else if (e.key === "Escape") { e.preventDefault(); inp.parentElement.querySelector(".notecancel").click(); }
-  });
+  }
+  if (X) {
+    $("gr-head").addEventListener("input", e => {
+      const i = e.target.closest("input[data-col]");
+      if (i) { S.gr.colf[i.dataset.col] = i.value; S.gr.shown = 200; later(() => drawGridBody()); }
+    });
+    $("gr-head").addEventListener("click", e => {
+      const b = e.target.closest("button.sortbtn");
+      if (!b) return;
+      const col = b.dataset.col, cur = S.gr.sort;
+      S.gr.sort = cur.col === col ? { col, dir: -cur.dir } : { col, dir: col === "amount" || col === "date" ? -1 : 1 };
+      drawGridHead(); drawGridBody();
+      const again = $("gr-head").querySelector(`button.sortbtn[data-col="${col}"]`);
+      if (again) again.focus();
+    });
+    tp("transactions").querySelectorAll(".gr-col").forEach(c => c.addEventListener("change", () => {
+      S.gr.cols = gridCols.filter(g => tp("transactions").querySelector(`.gr-col[value="${g.id}"]`).checked).map(g => g.id);
+      if (!S.gr.cols.length) { c.checked = true; S.gr.cols = [c.value]; }
+      drawGrid();
+    }));
+    $("gr-more").addEventListener("click", () => { S.gr.shown += 200; drawGridBody(); });
+    $("gr-clear").addEventListener("click", () => { S.q.tx = ""; S.gr.colf = {}; S.gr.focus = null; if (S.tab === "transactions") $("x-q").value = ""; S.gr.shown = 200; drawGrid(); });
+    $("gr-chips").addEventListener("click", e => { if (e.target.closest(".chipx")) { S.gr.focus = null; S.gr.shown = 200; drawGrid(); } });
+    /* a note is edited in place: a text box where the button was */
+    $("gr-body").addEventListener("click", e => {
+      const b = e.target.closest("button.notebtn"), save = e.target.closest("button.notesave"), cancel = e.target.closest("button.notecancel");
+      const cell = e.target.closest("td.notecell");
+      if (!cell) return;
+      if (b) {
+        const key = b.dataset.k;
+        cell.innerHTML = `<input type="text" class="noteinp" maxlength="500" aria-label="Note for this line" value="${esc(store.notes[key] || "")}" data-k="${esc(key)}"> <button type="button" class="act notesave">Save</button> <button type="button" class="act notecancel" data-k="${esc(key)}">Cancel</button>`;
+        cell.querySelector("input").focus();
+      } else if (save || cancel) {
+        const inp = cell.querySelector("input"), key = (inp || cancel).dataset.k, l = lines.find(x => x.key === key);
+        if (save) { const t = inp.value.trim(); if (t) store.notes[key] = t; else delete store.notes[key]; saveStore(); }
+        cell.innerHTML = noteCell(l);
+        cell.querySelector("button").focus();
+      }
+    });
+    $("gr-body").addEventListener("keydown", e => {
+      const inp = e.target.closest && e.target.closest("input.noteinp");
+      if (!inp) return;
+      if (e.key === "Enter") { e.preventDefault(); inp.parentElement.querySelector(".notesave").click(); }
+      else if (e.key === "Escape") { e.preventDefault(); inp.parentElement.querySelector(".notecancel").click(); }
+    });
+  }
 
   /* ===== vendor names ===== */
   function drawVendors() {
@@ -536,26 +518,320 @@ function buildExplorer() {
     $("vn-body").innerHTML = `<p class="note">Rename a vendor for display here: in the pivot table, the grid and its search. The ledger is not changed, and the original name is kept. ${names.length.toLocaleString()} vendors in the ledger.</p>
       <label for="vn-q">Find a vendor <input type="search" id="vn-q" value="${esc(q)}"></label>
       <table><thead><tr><th scope="col">Name in the ledger</th><th scope="col">Show as</th></tr></thead><tbody>`
-      + list.slice(0, 100).map((n, i) => `<tr><td>${esc(n)}</td><td><input type="text" class="vnin" data-name="${esc(n)}" maxlength="120" aria-label="Show ${esc(n)} as" placeholder="${esc(n)}" value="${esc(store.vendors[n] || "")}"></td></tr>`).join("")
+      + list.slice(0, 100).map(n => `<tr><td>${esc(n)}</td><td><input type="text" class="vnin" data-name="${esc(n)}" maxlength="120" aria-label="Show ${esc(n)} as" placeholder="${esc(n)}" value="${esc(store.vendors[n] || "")}"></td></tr>`).join("")
       + `</tbody></table>${list.length > 100 ? `<p class="note">The 100 largest of ${list.length} matching vendors; search to find another.</p>` : ""}`;
   }
-  $("vn-body").addEventListener("change", e => {
-    const i = e.target.closest("input.vnin");
-    if (!i) return;
-    const v = i.value.trim();
-    if (v && v !== i.dataset.name) store.vendors[i.dataset.name] = v; else delete store.vendors[i.dataset.name];
-    saveStore(); drawPivot(); drawGridBody();
-  });
-  $("vn-body").addEventListener("input", e => { if (e.target.id === "vn-q") { const pos = e.target.selectionStart; later(() => { drawVendors(); const q = $("vn-q"); q.focus(); q.setSelectionRange(pos, pos); }); } });
+  if (X) {
+    $("vn-body").addEventListener("change", e => {
+      const i = e.target.closest("input.vnin");
+      if (!i) return;
+      const v = i.value.trim();
+      if (v && v !== i.dataset.name) store.vendors[i.dataset.name] = v; else delete store.vendors[i.dataset.name];
+      saveStore(); dirty.add("analyze"); if (S.tab === "analyze") drawActive(); drawGridBody();
+    });
+    $("vn-body").addEventListener("input", e => { if (e.target.id === "vn-q") { const pos = e.target.selectionStart; later(() => { drawVendors(); const q = $("vn-q"); q.focus(); q.setSelectionRange(pos, pos); }); } });
+  }
 
-  const pvx = buildPurchasesView({
-    get: () => ({ from: S.from, to: S.to, funds: S.funds.size === nFunds ? null : [...S.funds], openBelow: X.data_min }),
-    text: () => `${periodText()}, ${fundText()}`,
+  /* ===== analyze tab: pivot table ===== */
+  const PRESETS = [
+    { label: "Operating costs by category by fiscal year", dim: "category", split: "fy", measure: "opcost", roles: "all", period: "all" },
+    { label: "Payroll by pay cycle by fiscal year", dim: "cycle", split: "fy", measure: "opcost", roles: "all", period: "all", full: true },
+    { label: "Top vendors", dim: "vendor", split: "none", measure: "opcost", roles: "all", period: "last12", full: true },
+    { label: "Category vs a year earlier", dim: "category", split: "yoy", measure: "opcost", roles: "all", period: "last12" },
+    { label: "Revenue by category by month", dim: "category", split: "month", measure: "in", roles: "income", period: "last12" },
+  ].filter(p => !(staff && p.full) && !(p.dim === "vendor" && !hasVendors));
+  const DEFINITIONS = {
+    opcost: "Operating costs, net of credits: expense accounts (class 5), with credits such as vacation usage netted against costs. Revenue, the campus income assessment, bad-debt write-offs, appropriations and other transfers are not included. This is the same total as \"Total expense\" in the overview.",
+    out: "Money out: every line that is a debit, as posted, before any credits are netted. The carry-forward account is left out.",
+    in: "Money in: every line that is a credit, as posted. The carry-forward account is left out.",
+    net: "Net: money in minus money out. The carry-forward account is left out.",
+    count: "Number of ledger lines.",
+  };
+  if (X) {
+    tp("analyze").innerHTML = `<p class="tabintro">Choose what to group by and split by, and the table redraws at once. Click a row to see its lines; tick rows to add them up. Every choice is remembered in the address, so you can bookmark a view.</p>
+      <div class="toggle no-print" id="pv-presets" role="group" aria-label="Ready-made tables">${PRESETS.map((p, i) => `<button type="button" data-i="${i}">${esc(p.label)}</button>`).join("")}</div>
+      <div class="xrow no-print">
+        <label for="pv-dim">Group by <select id="pv-dim">${optionList(dims, S.pv.dim)}</select></label>
+        <label for="pv-split">Split columns by <select id="pv-split">${optionList(E.SPLITS, S.pv.split)}</select></label>
+        <label for="pv-measure">Measure <select id="pv-measure">${optionList(E.MEASURES, S.pv.measure)}</select></label>
+        <label for="pv-roles">Lines <select id="pv-roles"><option value="all">All lines</option><option value="expense">Expense accounts only</option><option value="income">Revenue accounts only</option></select></label>
+        <label class="chk"><input type="checkbox" id="pv-pct"> Percentages only</label>
+      </div>
+      <p class="note" id="pv-def"></p>
+      <div id="pv-notes" class="note"></div>
+      <div id="pv-selbar" class="selbar no-print" role="status" hidden></div>
+      <div id="pv-out" style="overflow-x:auto"></div>
+      <div id="pv-lists"></div>`;
+    draw.analyze = drawPivot;
+  }
+  function pivotOpts() {
+    const o = S.pv;
+    return { dim: o.dim, split: o.split, measure: o.measure, percentOnly: o.pct, from: S.from, to: S.to, filter: filt({ roles: o.roles }), ctx: ctx() };
+  }
+  function fmtCell(v, res, col) {
+    if (v == null) return "—";
+    if (res.percentOnly) return col && col.computed ? (v * 100).toFixed(1) + " pts" : pct(v, 1);
+    if (col && col.pct) return (v > 0 ? "+" : "") + (v * 100).toFixed(0) + "%";
+    return money(v, res.money);
+  }
+  /* for costs a rise is bad, for income a rise is good; counts carry no colour */
+  const changeClass = (v, measure) => (v == null || Math.abs(v) < 0.005 || measure === "count" ? "" : ((measure === "opcost" || measure === "out") === (v > 0) ? "neg" : "pos"));
+  const linesTable = (ls, n) => {
+    const rows = ls.slice(0, n);
+    return `<table><thead><tr><th scope="col">Date</th><th scope="col">Account</th>${staff ? "" : `<th scope="col">Supplier</th><th scope="col">Line description</th>`}<th scope="col" class="num">Amount</th><th scope="col">Fund</th></tr></thead><tbody>`
+      + rows.map(l => `<tr><td>${esc(l.agg ? "FY" + l.fy + " total" : l.date)}</td><td>${esc(l.account ? l.account + " " + l.desc : l.desc)}</td>${staff ? "" : `<td>${esc(E.cellText(l, "supplier", { renames: store.vendors }))}</td><td>${esc(l.ldesc)}</td>`}<td class="num">${usd2(l.amount)}</td><td>${esc(l.agg ? "all funds" : fundLabels[l.fund] || l.fund)}</td></tr>`).join("")
+      + `</tbody></table>`;
+  };
+  const byDate = ls => ls.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.i - b.i));
+  function drillHTML(r) {
+    const all = byDate((r.members || []).map(i => lines[i]));
+    const n = S.pv.more[r.key] || 100;
+    return `<div class="note">${all.length} line${all.length === 1 ? "" : "s"} in the selected period${all.length > n ? `, newest ${n} shown` : ""}. <button type="button" class="act showtx" data-src="pv" data-key="${esc(r.key)}">Show in Transactions</button></div>`
+      + linesTable(all, n) + (all.length > n ? `<button type="button" class="act more" data-key="${esc(r.key)}">Show 100 more</button>` : "");
+  }
+  function drawPivot() {
+    const o = S.pv;
+    $("pv-def").textContent = (DEFINITIONS[o.measure] || "") + (o.pct ? " Percentages only: every figure is a share of its column's total, no dollar amount is shown, and rows cannot be opened." : "");
+    if (!periodOK()) { $("pv-out").innerHTML = ""; $("pv-notes").textContent = ""; $("pv-lists").innerHTML = ""; $("pv-selbar").hidden = true; return; }
+    let res = E.pivot(lines, pivotOpts());
+    if (o.sort) res = E.sortPivot(res, o.sort);
+    o.res = res;
+    const extra = o.dim === "vendor" && !hasVendors ? ["This ledger carries no supplier names. The standard GL Transaction Listing has none; the GL and Subledger Detail export does."] : [];
+    $("pv-notes").innerHTML = [...res.notes, ...extra].map(n => esc(n)).join("<br>");
+    if (!res.rows.length) { $("pv-out").innerHTML = `<p class="note">No lines match this period, these funds and this choice of lines.</p>`; $("pv-selbar").hidden = true; drawLists(); return; }
+    const canOpen = !res.percentOnly, yoy = res.split === "yoy";
+    const shown = res.rows.slice(0, 400);
+    for (const k of [...o.sel]) if (!shown.some(r => r.key === k)) o.sel.delete(k);
+    const spark = canOpen ? E.rowSeries(shown, lines, o.measure, S.from, S.to) : null;
+    const sortBtn = (col, text, extra2) => {
+      const on = o.sort && o.sort.col === col;
+      return `<th scope="col" class="${extra2 || ""}" aria-sort="${on ? (o.sort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="sortbtn" data-col="${esc(col)}">${esc(text)}${on ? (o.sort.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
+    };
+    const dimLabel = (dims.find(d => d.id === o.dim) || {}).label || "Group";
+    const trendOn = canOpen && !yoy;
+    const nCols = res.columns.length + 1 + (canOpen ? 1 : 0) + (res.showTotal ? 1 : 0) + (res.showShare ? 1 : 0) + (trendOn ? 1 : 0);
+    const allOn = shown.length && shown.every(r => o.sel.has(r.key));
+    let h = `<table class="pv"><caption class="sr">Pivot table, ${esc(dimLabel)}</caption><thead><tr>${canOpen ? `<th scope="col" class="selcol"><input type="checkbox" id="pv-all" aria-label="Select all rows"${allOn ? " checked" : ""}></th>` : ""}${sortBtn("label", dimLabel)}${res.columns.map((c, j) => sortBtn(j, c.label, "num")).join("")}${res.showTotal ? sortBtn("total", "Total", "num") : ""}${res.showShare ? sortBtn("share", "Share", "num") : ""}${trendOn ? `<th scope="col">Trend by month</th>` : ""}</tr></thead><tbody>`;
+    shown.forEach((r, i) => {
+      const open = canOpen && o.open.has(r.key), on = o.sel.has(r.key);
+      const cells = r.cells.map((v, j) => {
+        const col = res.columns[j];
+        if (yoy && col.key === "change") return `<td class="num ${changeClass(v, o.measure)}">${v == null ? "—" : (v > 0 && !res.percentOnly ? "+" : "") + fmtCell(v, res, col)}</td>`;
+        if (yoy && col.key === "changepct") {
+          const isNew = Math.abs(r.cells[1] || 0) < 0.005 && Math.abs(r.cells[0] || 0) >= 0.005;
+          return `<td class="num ${isNew ? "" : changeClass(v, o.measure)}">${isNew ? `<span class="newtag">new</span>` : fmtCell(v, res, col)}</td>`;
+        }
+        return `<td class="num ${v != null && v < 0 && !res.percentOnly ? "neg" : ""}">${fmtCell(v, res, col)}</td>`;
+      }).join("");
+      h += `<tr class="${canOpen ? "click" : ""}${on ? " picked" : ""}" data-i="${i}" ${canOpen ? `tabindex="0" role="button" aria-expanded="${open}" aria-label="${esc(r.label)}: show the lines"` : ""}>`
+        + (canOpen ? `<td class="selcol"><input type="checkbox" class="pv-sel" data-key="${esc(r.key)}" aria-label="Select ${esc(r.label)}"${on ? " checked" : ""}></td>` : "")
+        + `<td>${esc(r.label)}${canOpen ? ` <span class="lc" title="ledger lines">${(r.members || []).length.toLocaleString()}</span>` : ""}</td>${cells}`
+        + (res.showTotal ? `<td class="num"><b>${fmtCell(r.total, res)}</b></td>` : "")
+        + (res.showShare ? `<td class="num sharecell">${r.share == null ? "—" : pct(r.share, 1)} ${shareBar(r.share)}</td>` : "")
+        + (trendOn ? `<td class="trend">${sparkSVG(spark.series.get(r.key) || [], `${r.label}: trend by month`)}</td>` : "") + `</tr>`;
+      if (open) h += `<tr class="detail"><td colspan="${nCols}">${drillHTML(r)}</td></tr>`;
+    });
+    const tc = res.totals.cells.map((v, j) => `<td class="num"><b>${fmtCell(v, res, res.columns[j])}</b></td>`).join("");
+    h += `<tr class="total">${canOpen ? "<td></td>" : ""}<td><b>Total</b></td>${tc}${res.showTotal ? `<td class="num"><b>${fmtCell(res.totals.total, res)}</b></td>` : ""}${res.showShare ? `<td class="num"><b>${res.totals.total == null ? "—" : pct(1, 1)}</b></td>` : ""}${trendOn ? "<td></td>" : ""}</tr></tbody></table>`;
+    if (res.rows.length > shown.length) h += `<p class="note">Showing the ${shown.length} largest of ${res.rows.length} rows; Download CSV has them all. Totals include every row.</p>`;
+    $("pv-out").innerHTML = h;
+    drawSelBar();
+    drawLists();
+  }
+  function selectedRows() { return (S.pv.res ? S.pv.res.rows : []).filter(r => S.pv.sel.has(r.key)); }
+  function drawSelBar() {
+    const bar = $("pv-selbar"), res = S.pv.res;
+    const rows = selectedRows();
+    if (!rows.length || !res || res.percentOnly) { bar.hidden = true; bar.innerHTML = ""; return; }
+    const t = E.selectionTotals(rows);
+    bar.hidden = false;
+    bar.innerHTML = `<b>${t.rows} row${t.rows === 1 ? "" : "s"} selected</b> · ${t.lines.toLocaleString()} line${t.lines === 1 ? "" : "s"} · ${money(t.total, res.money)} <button type="button" class="act" id="pv-sel-list">List these lines</button> <button type="button" class="act" id="pv-sel-csv">Download these lines as CSV</button> <button type="button" class="act" id="pv-sel-clear">Clear</button>`;
+  }
+  /* recurring charges and the largest single charges, for the period and fund chosen */
+  function drawLists() {
+    const host = $("pv-lists");
+    if (S.pv.pct || !periodOK()) { host.innerHTML = ""; return; }
+    const base = { from: S.from, to: S.to, filter: filt({}) };
+    const rec = staff ? [] : E.recurringCharges(lines, { ...base, renames: store.vendors });
+    const big = E.largestCharges(lines, base);
+    S.pv.recRows = rec; S.pv.bigRows = big;
+    const open = k => S.pv.lists.has(k);
+    let h = "";
+    h += `<h4>Recurring charges</h4>`;
+    if (staff) h += `<p class="note">Not shown in the staff edition: it carries no vendor names or line descriptions to recognise a repeating charge by, and personnel is shown only as yearly totals.</p>`;
+    else if (!rec.length) h += `<p class="note">Nothing in this period and fund was charged in three or more different months.</p>`;
+    else {
+      h += `<p class="note">${rec[0].by === "vendor" ? "Vendors" : "Line descriptions on one account (this ledger has no vendor names)"} charged in three or more different months of the period, costs only. Click a row to see its lines.</p>`
+        + `<table><thead><tr><th scope="col">${rec[0].by === "vendor" ? "Vendor" : "Charge"}</th><th scope="col" class="num">Months</th><th scope="col" class="num">Typical charge</th><th scope="col">Last charged</th><th scope="col" class="num">Total</th></tr></thead><tbody>`
+        + rec.map((r, i) => `<tr class="click" data-list="rc" data-i="${i}" tabindex="0" role="button" aria-expanded="${open("rc:" + r.key)}"><td>${esc(r.label)}</td><td class="num">${r.months}</td><td class="num">${usd(r.typical)}</td><td>${esc(r.last)}</td><td class="num">${usd(r.total)}</td></tr>`
+          + (open("rc:" + r.key) ? `<tr class="detail"><td colspan="5"><div class="note">${r.members.length} lines. <button type="button" class="act showtx" data-src="rc" data-key="${esc(r.key)}">Show in Transactions</button></div>${linesTable(byDate(r.members.map(i2 => lines[i2])), 100)}</td></tr>` : "")).join("")
+        + `</tbody></table>`;
+    }
+    h += `<h4>Largest single charges</h4>`;
+    if (!big.length) h += `<p class="note">No outgoing lines in this period and fund.</p>`;
+    else {
+      h += `<p class="note">The ${big.length} biggest single outgoing lines (debits) in the period.${staff ? " Personnel is not listed line by line in the staff edition, and lines carry no text." : ""} Click a row to see it.</p>`
+        + `<table><thead><tr><th scope="col">Date</th><th scope="col">Account</th><th scope="col">Category</th>${staff ? "" : `<th scope="col">Supplier</th><th scope="col">Line description</th>`}<th scope="col" class="num">Amount</th></tr></thead><tbody>`
+        + big.map((l, i) => `<tr class="click" data-list="lg" data-i="${i}" tabindex="0" role="button" aria-expanded="${open("lg:" + l.i)}"><td>${esc(l.date)}</td><td>${esc(l.account + " " + l.desc)}</td><td>${esc(l.category)}</td>${staff ? "" : `<td>${esc(E.cellText(l, "supplier", { renames: store.vendors }))}</td><td>${esc(l.ldesc)}</td>`}<td class="num">${usd2(l.amount)}</td></tr>`
+          + (open("lg:" + l.i) ? `<tr class="detail"><td colspan="${staff ? 4 : 6}">${linesTable([l], 1)}<div class="note"><button type="button" class="act showtx" data-src="lg" data-key="${l.i}">Show in Transactions</button></div></td></tr>` : "")).join("")
+        + `</tbody></table>`;
+    }
+    host.innerHTML = h;
+  }
+  function pivotCsv() {
+    if (!S.pv.res) return;
+    downloadCsv("pivot" + (S.pv.pct ? "-percent" : ""), E.pivotRows(S.pv.res, (dims.find(d => d.id === S.pv.dim) || {}).label || "Group"));
+  }
+  function linesCsv(part, ls) {
+    const cols = gridCols.filter(c => c.id !== "note"), cx = { renames: store.vendors, notes: store.notes };
+    downloadCsv(part, [cols.map(c => c.label), ...ls.map(l => cols.map(c => (c.id === "amount" ? l.amount : E.cellText(l, c.id, cx))))]);
+  }
+  function pivotChanged() { S.pv.sort = null; S.pv.open = new Set(); S.pv.sel = new Set(); S.pv.lists = new Set(); drawPivot(); saveUi(); writeHash(); }
+  function toggleRow(tr) {
+    const r = S.pv.res.rows[+tr.dataset.i];
+    if (!r || S.pv.pct) return;
+    if (S.pv.open.has(r.key)) S.pv.open.delete(r.key); else S.pv.open.add(r.key);
+    drawPivot();
+    const again = $("pv-out").querySelector(`tr.click[data-i="${tr.dataset.i}"]`);
+    if (again) again.focus();
+  }
+  function toggleList(tr) {
+    const kind = tr.dataset.list, i = +tr.dataset.i;
+    const k = kind === "rc" ? "rc:" + S.pv.recRows[i].key : "lg:" + S.pv.bigRows[i].i;
+    if (S.pv.lists.has(k)) S.pv.lists.delete(k); else S.pv.lists.add(k);
+    drawLists();
+    const again = $("pv-lists").querySelector(`tr.click[data-list="${kind}"][data-i="${i}"]`);
+    if (again) again.focus();
+  }
+  function showTx(btn) {
+    const src = btn.dataset.src, key = btn.dataset.key;
+    if (src === "pv") { const r = S.pv.res.rows.find(x => x.key === key); showLines({ ids: new Set(r.members), text: `${r.label} (${r.members.length} lines)` }); }
+    else if (src === "rc") { const r = S.pv.recRows.find(x => x.key === key); showLines({ ids: new Set(r.members), text: `${r.label}, recurring charges (${r.members.length} lines)` }); }
+    else { const l = lines[+key]; showLines({ ids: new Set([l.i]), text: `the ${usd2(l.amount)} charge on ${l.date}` }); }
+  }
+  if (X) {
+    $("tp-analyze").addEventListener("click", e => {
+      const t = e.target;
+      const sb = t.closest("button.sortbtn"), more = t.closest("button.more"), stx = t.closest("button.showtx");
+      if (stx) { showTx(stx); return; }
+      if (t.closest("#pv-all")) { const on = t.checked; for (const r of S.pv.res.rows.slice(0, 400)) { if (on) S.pv.sel.add(r.key); else S.pv.sel.delete(r.key); } drawPivot(); return; }
+      const cb = t.closest("input.pv-sel");
+      if (cb) { if (cb.checked) S.pv.sel.add(cb.dataset.key); else S.pv.sel.delete(cb.dataset.key); drawPivot(); const again = $("pv-out").querySelector(`input.pv-sel[data-key="${CSS.escape(cb.dataset.key)}"]`); if (again) again.focus(); return; }
+      if (t.closest("#pv-sel-list")) { const rows = selectedRows(); showLines({ ids: new Set(E.selectionLines(rows, lines).map(l => l.i)), text: `${rows.length} selected row${rows.length === 1 ? "" : "s"}` }); return; }
+      if (t.closest("#pv-sel-csv")) { linesCsv("pivot-selected-lines", E.selectionLines(selectedRows(), lines)); return; }
+      if (t.closest("#pv-sel-clear")) { S.pv.sel = new Set(); drawPivot(); return; }
+      if (sb) {
+        const col = sb.dataset.col === "label" || sb.dataset.col === "total" || sb.dataset.col === "share" ? sb.dataset.col : +sb.dataset.col;
+        const cur = S.pv.sort;
+        S.pv.sort = cur && cur.col === col ? { col, dir: -cur.dir } : { col, dir: col === "label" ? 1 : -1 };
+        drawPivot();
+        const again = $("pv-out").querySelector(`button.sortbtn[data-col="${sb.dataset.col}"]`);
+        if (again) again.focus();
+        return;
+      }
+      if (more) { S.pv.more[more.dataset.key] = (S.pv.more[more.dataset.key] || 100) + 100; drawPivot(); return; }
+      const lt = t.closest("#pv-lists tr.click");
+      if (lt) { toggleList(lt); return; }
+      const tr = t.closest("#pv-out tr.click");
+      if (tr && !t.closest(".detail") && !t.closest("input")) toggleRow(tr);
+    });
+    $("tp-analyze").addEventListener("keydown", e => {
+      const tr = e.target.closest && e.target.closest("tr.click");
+      if (!tr || e.target !== tr || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      if (tr.dataset.list) toggleList(tr); else toggleRow(tr);
+    });
+    [["pv-dim", "dim"], ["pv-split", "split"], ["pv-measure", "measure"], ["pv-roles", "roles"]].forEach(([id, k]) => $(id).addEventListener("change", e => { S.pv[k] = e.target.value; pivotChanged(); }));
+    $("pv-pct").addEventListener("change", e => { S.pv.pct = e.target.checked; pivotChanged(); });
+    $("pv-presets").addEventListener("click", e => {
+      const b = e.target.closest("button[data-i]");
+      if (!b) return;
+      const p = PRESETS[+b.dataset.i];
+      Object.assign(S.pv, { dim: p.dim, split: p.split, measure: p.measure, roles: p.roles, sort: null, open: new Set(), sel: new Set(), lists: new Set() });
+      $("pv-dim").value = p.dim; $("pv-split").value = p.split; $("pv-measure").value = p.measure; $("pv-roles").value = p.roles;
+      usePreset(p.period); saveUi();
+    });
+  }
+
+  /* ===== purchases and assessment tabs ===== */
+  let pvx = null, assessRows = null;
+  if (P) {
+    draw.purchases = () => {
+      if (!pvx) {
+        pvx = buildPurchasesView(tp("purchases"), X ? { get: () => ({ from: S.from, to: S.to, funds: S.fund === "all" ? null : [S.fund], openBelow: X.data_min }), text: () => `${periodText()}, ${fundText()}` } : null);
+        if (S.q.pu) pvx.setQuery(S.q.pu);
+      } else pvx.redraw();
+    };
+  }
+  if (hasAssessment) draw.assessment = () => { if (!assessRows) assessRows = assessmentPanel(tp("assessment")); };
+
+  /* ===== search box, CSV, print, notes ===== */
+  $("x-q").addEventListener("input", e => {
+    const v = e.target.value;
+    if (S.tab === "purchases") { S.q.pu = v; later(() => pvx && pvx.setQuery(v)); return; }
+    S.q.tx = v; S.gr.shown = 200;
+    if (S.tab !== "transactions" && v.trim()) { dirty.add("transactions"); selectTab("transactions"); } else later(() => drawGridBody());
   });
-  function redrawAll() { drawBar(); drawPivot(); drawStatement(); drawGrid(); if (pvx) pvx.redraw(); }
+  $("x-csv").addEventListener("click", () => {
+    if (S.tab === "statement") statementCsv();
+    else if (S.tab === "transactions") gridCsv();
+    else if (S.tab === "analyze") pivotCsv();
+    else if (S.tab === "purchases") { if (pvx) downloadCsv("purchases-" + pvx.view(), pvx.csvRows()); }
+    else if (S.tab === "assessment" && assessRows) downloadCsv("assessment-by-month", assessRows);
+  });
+  $("x-print").addEventListener("click", () => { document.body.classList.add("print-x"); window.print(); });
+  window.addEventListener("afterprint", () => document.body.classList.remove("print-x"));
+  $("x-export").addEventListener("click", () => downloadFile(`${slug(M.short_name)}-notes-${M.generated}${staff ? "-staff" : ""}.json`,
+    JSON.stringify(E.makeNotesFile(store, { core: M.core_name, staff, date: M.generated }), null, 1), "application/json", false));
+  $("x-import").addEventListener("change", async e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const text = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsText(f); }).catch(() => null);
+    const r = text == null ? { ok: false, error: "That file could not be read." } : E.readNotesFile(text);
+    e.target.value = "";
+    if (!r.ok) { storeNote(r.error); return; }
+    store = E.mergeStores(store, { notes: r.notes, vendors: staff ? {} : r.vendors });
+    saveStore();
+    storeNote(`Imported ${Object.keys(r.notes).length} notes${staff ? "" : ` and ${Object.keys(r.vendors).length} vendor names`}.`);
+    if (X) { dirty.add("analyze"); dirty.add("transactions"); drawActive(); drawVendors(); }
+  });
+
+  /* ===== start: remembered view, then the address ===== */
+  function applyParams(d) {
+    if (!d) return;
+    const p = d.params;
+    for (const k of ["dim", "split", "measure", "roles"]) if (p[k]) S.pv[k] = p[k];
+    if (p.pct) S.pv.pct = p.pct === "1";
+    if (X) {
+      if (p.fund && funds.includes(p.fund)) S.fund = p.fund;
+      if (p.from && p.to && p.from <= p.to) { S.from = p.from; S.to = p.to; }
+    }
+    if (d.tab && TABS.includes(d.tab)) S.tab = d.tab;
+  }
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(uiKey) || "null"); } catch (e) { saved = null; }
+  if (saved && typeof saved === "object") {
+    const sp = {}; for (const k of ["dim", "split", "measure", "roles", "pct"]) if (typeof saved[k] === "string") sp[k] = saved[k];
+    const ok = E.decodeHash("#explore/" + (TABS.includes(saved.tab) ? saved.tab : "statement") + "?" + new URLSearchParams(sp).toString(), TABS);
+    applyParams(ok);
+  }
+  if (X) { const first = presets.find(p => p.id === startPreset) || presets.find(p => p.id === "all"); S.from = first.from; S.to = first.to; }
+  applyParams(E.decodeHash(location.hash, TABS));
+  if (X) {
+    if (!dims.some(d => d.id === S.pv.dim)) S.pv.dim = "category";
+    $("pv-dim").value = S.pv.dim; $("pv-split").value = S.pv.split; $("pv-measure").value = S.pv.measure; $("pv-roles").value = S.pv.roles; $("pv-pct").checked = S.pv.pct;
+  }
   storeNote();
   drawVendors();
-  const first = presets.find(p => p.id === startPreset) || presets.find(p => p.id === "all");
-  S.from = first.from; S.to = first.to;
-  redrawAll();
+  drawBar();
+  selectTab(S.tab);
+  window.addEventListener("hashchange", () => {
+    const d = E.decodeHash(location.hash, TABS);
+    if (!d) return;
+    applyParams(d);
+    if (X) { $("pv-dim").value = S.pv.dim; $("pv-split").value = S.pv.split; $("pv-measure").value = S.pv.measure; $("pv-roles").value = S.pv.roles; $("pv-pct").checked = S.pv.pct; }
+    drawBar(); TABS.forEach(t => dirty.add(t)); selectTab(S.tab);
+  });
+  exploreApi = { open(tab) { selectTab(TABS.includes(tab) ? tab : S.tab); if (panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "start" }); } };
+  return TABS;
 }

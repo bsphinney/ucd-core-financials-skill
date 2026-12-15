@@ -135,37 +135,33 @@ Once the reports are built, ask Claude in plain words. For example:
 
 The answers contain dollar amounts and lab names, so keep them inside the core.
 
+## Finding your way around the dashboard
+
+The page opens with a short menu in six groups, so you can jump to what you need:
+
+- **Explore** (the gold box) opens the interactive panel described below, with a link to each of its tabs.
+- **Money in and out**: the overview, where the money comes from and goes, and the top accounts.
+- **Balances and outlook**: results by fiscal year and fund, balances, the forecast and cost recovery.
+- **Spending detail**: purchases, suppliers, card spending, payroll by pay cycle and the campus assessment.
+- **Customers**: usage, turnaround, busy months and invoices still to send.
+- **Help**: the reconciliation checks and a plain-language guide to reading the page.
+
+The group you are reading is highlighted, and a small "Menu" button in the corner takes you back to the top from anywhere. Only the groups and links for sections your reports can fill are shown.
+
 ## Digging into the numbers yourself
 
-Near the bottom of the dashboard is a section called **Explore the ledger**. It works like a
-pivot table, but you don't load any file: the ledger is already inside the page, and nothing is
-sent anywhere. Pick a period at the top (one click for the latest month, this fiscal year so far,
-last fiscal year, the last 12 months, all time, or any single fiscal year), and everything below
-follows it. A year that has fewer than twelve months of data is marked "(partial)", and the page
-warns you if you are comparing a partial year with a full one.
+Directly under the checks box is **Explore your data**. It works like a pivot table, but you don't load any file: the ledger is already inside the page, and nothing is sent anywhere. Across the top are **fund cards**, one for all funds together and one for each fund, each showing its net for the chosen period (and the closing balance, where the Department P&L supports one). Click a card to look at just that fund. Under the cards pick a period with one click (the latest month, this fiscal year so far, last fiscal year, the last 12 months, all time, or any single fiscal year) or type From and To dates. A year with fewer than twelve months of data is marked "(partial)", and the page warns you if you compare a partial year with a full one. The bar stays at the top of your screen while you scroll through Explore.
+
+Below it are tabs: **Statement**, **Transactions**, **Analyze**, **Purchases** (when you added the PO spend report) and **Assessment by month**. The search box at the top follows the tab you are on, and "Download CSV" and "Print or save as PDF" act on the tab you are looking at. The web address remembers the tab, fund, period and your Analyze choices, so you can bookmark a view.
 
 Four things to try:
 
-- **See where the money went.** Under "Analyze", click "Operating costs by category by fiscal
-  year". Click any row to list the ledger lines behind it.
-- **Share without dollars.** Tick "Percentages only". Every cell becomes a share of its column and
-  no dollar amount appears, in the table or in its downloaded file.
-- **Compare with last year.** Click "Category vs a year earlier" to see this period next to the same
-  period a year before, with the change and the percent change.
-- **Find one payment.** In "Transactions", type several words (all must match), put a phrase in
-  quotes, or put a minus sign before a word to leave it out. Click a month in the "Statement for the
-  chosen period" to jump to its lines.
+- **See where the money went.** On the Statement tab, look at the chart of money in and money out by month. Click a month, a bar or a category and you land on the Transactions tab with exactly those lines, and a "Showing: ..." tag you can clear with the cross.
+- **Group it your way.** On the Analyze tab choose what to group by and split by; the table redraws at once, with a trend line for each row. Click a row to see its lines, tick a few rows to add them up, or open "Category vs a year earlier" to see what changed (and what is new). Below the table are your recurring charges and the largest single charges. Tick "Percentages only" and every figure becomes a share, with no dollar amount anywhere.
+- **Search for a single supply and see every time you bought it.** On the Purchases tab type a product, catalog number, supplier, PO number, purchase category or account. Choose "Every order line" to see each purchase, "By item" to see what you paid over time (click an item to list every order of it), or "By supplier" to see what you spent with each company. The totals above the table change with your search and the period.
+- **Find one payment.** On the Transactions tab type several words (all must match), put a phrase in quotes, or put a minus sign before a word to leave it out.
 
-**Search for a single supply and see every time you bought it.** If you added the PO spend report, a
-section called "Search purchases" lets you type a product, catalog number, supplier, PO number, purchase
-category or account. Choose "Every order line" to see each purchase, "By item" to see what you paid over time
-(click an item to list every order of it), or "By supplier" to see what you spent with each company. The totals
-above the table (order lines, goods, sales tax, freight, total) change with your search and with the period.
-
-Every table has a "Download CSV" button, and "Print or save as PDF" prints just these sections. You
-can add a note to any line or rename a vendor; **notes and renames are saved in this browser only**,
-not in the file, so use "Export notes" to keep a copy or move them to another computer. The staff
-edition shows personnel only as yearly totals, with no line descriptions.
+You can add a note to any line or rename a vendor; **notes and renames are saved in this browser only**, not in the file, so use "Export notes" in the Notes menu to keep a copy or move them to another computer. The staff edition shows personnel only as yearly totals, with no line descriptions or vendor names, and its fund cards show net before personnel costs.
 
 ## What the financial report looks like
 

@@ -108,7 +108,15 @@ page, with no network call and no library.
   `buildPurchasesView` in `assets/explorer_ui.js`.
 - `finance.assessment()["by_month"]` and `finance.fy_opening()` are the two figures computed in Python.
   The `project` column is read from the GL and written to `ledger.csv`.
-- Run the JavaScript tests with `node --test tests/js/explorer.test.js` (Node 18 or newer); `pytest` runs them too
+- `assets/nav.js` is the grouped navigation as pure logic (`Nav.model`, `Nav.rank`): it decides which groups and links a
+  build gets from the sections that exist, and the page code in the template draws them and orders the sections. Add
+  a new section's id to a group in `Nav.GROUPS` (an unlisted one lands in "More", so it is never unreachable).
+- `explorer_ui.js` builds one `#explore` panel (fund cards, period bar, tabs). Each tab draws lazily when first shown and
+  again when the fund or period changes.
+- `tests/test_explorer_browser.py` runs `tests/js/browser_scenario.js` in headless Chrome against the built sample (full,
+  staff, and a GL-only build): navigation, each tab, month/bar/category clicks, fund cards, Analyze selection, search. It
+  skips with a message when Chrome is not installed.
+- Run the JavaScript tests with `node --test tests/js/explorer.test.js` (and likewise `purchases.test.js` and `panel.test.js`; name each file, as Node 24 rejects a folder; Node 18 or newer); `pytest` runs them too
   and skips with a message when Node is missing. `tests/test_explorer.py` checks the packed lines, the staff
   edition for personnel leaks, and the page size for a made-up 20,000-line ledger (under 6 MB).
 

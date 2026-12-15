@@ -14,6 +14,7 @@ TEMPLATE = SKILL_ROOT / "assets" / "dashboard_template.html"
 VENDOR = [SKILL_ROOT / "assets" / "vendor" / n for n in
           ("chart.umd.min.js", "chartjs-chart-treemap.min.js", "chartjs-chart-sankey.min.js")]
 EXPLORER_JS = SKILL_ROOT / "assets" / "explorer.js"         # pure logic: periods, pivots, search, CSV (tested in Node)
+NAV_JS = SKILL_ROOT / "assets" / "nav.js"                  # pure logic: grouped navigation (tested in Node)
 EXPLORER_UI = SKILL_ROOT / "assets" / "explorer_ui.js"      # the page sections that use it
 
 MISSING = {
@@ -127,7 +128,7 @@ def write_dashboard(data: dict, cfg, out_path) -> Path:
     title = f"{cfg.core_name} — Financial Dashboard" + (" (Staff Edition)" if data["meta"]["staff"] else "")
     html = html.replace("__TITLE__", title.replace("<", "&lt;"))
     html = html.replace("<!--__VENDOR__-->", _vendor_js())
-    html = html.replace("<!--__EXPLORER__-->", f"<script>\n{EXPLORER_JS.read_text(encoding='utf-8')}\n</script>")
+    html = html.replace("<!--__EXPLORER__-->", f"<script>\n{EXPLORER_JS.read_text(encoding='utf-8')}\n{NAV_JS.read_text(encoding='utf-8')}\n</script>")
     html = html.replace("/*__EXPLORER_UI__*/", EXPLORER_UI.read_text(encoding="utf-8"))
     html = html.replace("/*__DATA__*/", f"const DATA = {_json(_page_data(data))};\n")
     out = Path(out_path)
