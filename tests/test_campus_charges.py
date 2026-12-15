@@ -72,15 +72,15 @@ def test_a_bad_rule_names_the_setting(tmp_path):
 
 
 def test_a_steady_increase_is_marked_and_a_varying_bill_is_not(cfg):
-    up = by_name(cfg, monthly("2025-01-01", [100] * 8 + [115] * 4))["High Performance Computing Core (HPC)"]
-    assert up["rise"] == {"from": 100, "to": 115, "pct": 0.15, "since": "2025-09"}
+    up = by_name(cfg, monthly("2025-01-01", [100] * 8 + [120] * 4))["High Performance Computing Core (HPC)"]
+    assert up["rise"] == {"from": 100, "to": 120, "pct": 0.2, "since": "2025-09"}
     assert up["regular"]
     assert by_name(cfg, monthly("2025-01-01", [100, 20, 300, 80, 90, 10, 200, 100, 400]))["High Performance Computing Core (HPC)"]["rise"] is None
 
 
 def test_an_increase_is_measured_from_the_old_price_even_after_months_at_the_new_one(cfg):
-    p = by_name(cfg, monthly("2025-01-01", [100, 100, 200, 100, 100, 115, 115, 115, 115, 115]))
-    assert p["High Performance Computing Core (HPC)"]["rise"] == {"from": 100, "to": 115, "pct": 0.15, "since": "2025-06"}
+    p = by_name(cfg, monthly("2025-01-01", [100, 100, 200, 100, 100, 120, 120, 120, 120, 120]))
+    assert p["High Performance Computing Core (HPC)"]["rise"] == {"from": 100, "to": 120, "pct": 0.2, "since": "2025-06"}
 
 
 def test_new_needs_an_earlier_ledger(cfg):
