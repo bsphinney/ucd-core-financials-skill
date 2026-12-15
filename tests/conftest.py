@@ -190,11 +190,12 @@ def big(cfg_module, tmp_path_factory):
     from core_financials import finance as F
     from core_financials.dashboard import build_dashboard_data, write_dashboard
     gl = synthetic_ledger(cfg_module, 20000)
+    po = synthetic_po(4000)
     fin = F.compute_finance(gl, cfg_module, None)
     out = tmp_path_factory.mktemp("big")
     paths = {}
     for staff in (False, True):
-        d = build_dashboard_data(fin, None, {}, [], cfg_module, staff=staff, gl=gl)
+        d = build_dashboard_data(fin, None, {}, [], cfg_module, staff=staff, gl=gl, po=po)
         paths[staff] = write_dashboard(d, cfg_module, out / f"big{int(staff)}.html")
     return gl, paths
 
@@ -208,3 +209,26 @@ def cfg_module(tmp_path_factory):
     return load_config(p)
 
 
+
+
+def synthetic_po(n):
+    """About n made-up PO distribution rows in the shape aggie.load_po returns (for size and speed tests)."""
+    import random
+    rng = random.Random(5)
+    days = pd.date_range("2022-07-01", "2026-09-28")
+    rows = []
+    for i in range(n):
+        item = rng.randint(1, 900)
+        qty, unit = rng.randint(1, 20), round(rng.uniform(3, 400), 2)
+        tax = round(qty * unit * 0.0775, 2)
+        rows.append({"po": f"UCDPO{i // 3:08d}", "status": rng.choice(["CLOSED", "CLOSED", "OPEN", "CANCELED"]),
+                     "supplier": f"Supplier number {rng.randint(1, 150)} Scientific Ltd", "item": f"Reagent item number {item} 100 mL",
+                     "catalog": f"CAT-{item}" if item % 2 else "", "category": rng.choice(["Lab Supplies", "Chemicals", "Freight"]),
+                     "qty": float(qty), "uom": "EA", "unit_price": unit, "tax": tax, "line_amount": round(qty * unit + tax, 2),
+                     "line_no": str(i % 3 + 1), "dist_no": "1", "account": rng.choice(["522400", "522401", "530102"]),
+                     "fund": rng.choice(["12100", "13U00"]), "amount": round(qty * unit + tax, 2), "requester": "Pat Example",
+                     "created": days[rng.randrange(len(days))]})
+    po = pd.DataFrame(rows)
+    po["fy"] = po["created"].map(lambda d: d.year + (1 if d.month >= 7 else 0))
+    po["line_total"] = po["amount"]
+    return po

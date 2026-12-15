@@ -337,7 +337,7 @@ if(A.purchases&&A.purchases.length){
   const CFp=(F&&F.complete_fys)||[];
   sPur.appendChild(el("div",{style:"overflow-x:auto"},`<table><tr><th>Fiscal year</th><th class="num">Order lines</th><th class="num">Goods</th><th class="num">Sales tax</th><th class="num">Tax as % of goods</th><th class="num">Freight and shipping</th><th class="num">Total</th></tr>`+A.purchases.map(r=>`<tr><td>${fyLabel(r.fy,CFp)}</td><td class="num">${r.lines}</td><td class="num">${usd(r.goods)}</td><td class="num">${usd(r.tax)}</td><td class="num">${pct(r.tax_pct_of_goods,1)}</td><td class="num">${usd(r.freight)}</td><td class="num">${usd(r.total)}</td></tr>`).join("")+`</table><p class="note">A freight line is one whose item description or purchase category mentions freight, shipping or handling. Fiscal years marked partial are not comparable with full years.</p>`));
   const ph=A.price_history||[];
-  if(ph.length){
+  if(ph.length&&!D.purchase_x){
     const box=el("div",null,`<h4>What did we pay for an item?</h4><p class="note">One row per item and supplier (catalog number when the export has one, else the item description). Freight lines and lines with no unit price are left out. A price change over +100% or under -50% is flagged because a different pack size or unit looks like a price change; check the order before relying on it.</p><input class="filter" id="ph-q" placeholder="Search item, catalog number or supplier…"><div id="ph-tbl" style="overflow-x:auto"></div>`);
     sPur.appendChild(box);
     const draw=()=>{const q=document.getElementById("ph-q").value.trim().toLowerCase();
@@ -345,7 +345,9 @@ if(A.purchases&&A.purchases.length){
       document.getElementById("ph-tbl").innerHTML=`<table><tr><th>Item</th><th>Catalog no.</th><th>Supplier</th><th>Unit</th><th class="num">Times ordered</th><th class="num">Total qty</th><th class="num">First price</th><th class="num">Latest price</th><th class="num">Change</th><th class="num">Lowest</th><th class="num">Highest</th><th>Last ordered</th><th></th></tr>`+rows.slice(0,200).map(r=>`<tr><td>${esc(r.item)}</td><td>${esc(r.catalog)}</td><td>${esc(r.supplier)}</td><td>${esc(r.uom)}</td><td class="num">${r.times_ordered}</td><td class="num">${r.total_qty.toLocaleString(undefined,{maximumFractionDigits:2})}</td><td class="num">$${r.first_price.toFixed(2)}</td><td class="num">$${r.latest_price.toFixed(2)}</td><td class="num">${r.times_ordered>1?(r.pct_change>0?"+":"")+r.pct_change.toFixed(0)+"%":"—"}</td><td class="num">$${r.lowest.toFixed(2)}</td><td class="num">$${r.highest.toFixed(2)}</td><td>${esc(r.last_ordered)}</td><td>${r.flag?`<span class="neg">${esc(r.flag)}</span>`:""}</td></tr>`).join("")+`</table><p class="note">${rows.length} item${rows.length===1?"":"s"}${rows.length>200?"; showing the first 200, search to narrow":""}.</p>`;};
     document.getElementById("ph-q").addEventListener("input",draw);draw();
   }
+  if(D.purchase_x)sPur.appendChild(el("p",{className:"note"},`<b>What did we pay for an item?</b> Use <a href="#purchasex">Search purchases</a> below: search a supply and see every order line, the price history of each item, or spend by supplier.`));
 } else missing(sPur,"purchases");
+if(D.purchase_x&&!D.explorer)buildPurchasesView(null);
 
 if(A.payroll_by_cycle&&A.payroll_by_cycle.length){
   const CFy=(F&&F.complete_fys)||[];

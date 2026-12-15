@@ -25,3 +25,22 @@ function makePack(specs, extra = {}) {
 const ex = (date, fund, acct, role, cat, amt, more = {}) => ({ date, fund, acct, desc: "Acct " + acct, role, cat, amt, ...more });
 
 module.exports = { makePack, ex, COLS };
+
+/* A packed purchases table (the shape core_financials/explorer.py build_purchases writes). */
+const PCOLS = ["date", "po", "supplier", "item", "catalog", "category", "account", "fund", "uom", "status", "qty", "unit_price", "tax", "total", "freight", "repeat"];
+function makePurchases(specs, extra = {}) {
+  const names = ["po", "supplier", "item", "catalog", "category", "account", "uom", "status"];
+  const dict = {}, seen = {};
+  names.forEach(n => { dict[n] = [""]; seen[n] = new Map(); });
+  const funds = [""], fseen = new Map();
+  const idx = (n, v) => { v = v || ""; if (!v) return 0; let i = seen[n].get(v); if (i === undefined) { i = dict[n].length; dict[n].push(v); seen[n].set(v, i); } return i; };
+  const rows = specs.map(s => {
+    let f = 0;
+    if (s.fund) { f = fseen.get(s.fund); if (f === undefined) { f = funds.length; funds.push(s.fund); fseen.set(s.fund, f); } }
+    return [s.date, idx("po", s.po), idx("supplier", s.supplier), idx("item", s.item), idx("catalog", s.catalog), idx("category", s.category),
+      idx("account", s.account), f, idx("uom", s.uom || "EA"), idx("status", s.status || "CLOSED"), s.qty == null ? null : s.qty,
+      s.unit == null ? null : s.unit, s.tax == null ? null : s.tax, s.total, s.freight ? 1 : 0, s.repeat ? 1 : 0];
+  });
+  return { cols: PCOLS, rows, dict, funds, hidden_lines: 0, jump_up: 100, jump_down: -50, check_label: "check unit or pack size", ...extra };
+}
+module.exports.makePurchases = makePurchases;

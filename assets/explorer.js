@@ -570,12 +570,148 @@ function mergeStores(base, incoming) {
   return { notes: { ...base.notes, ...incoming.notes }, vendors: { ...base.vendors, ...incoming.vendors } };
 }
 
+/* ---------- purchases: order lines from the PO spend report ---------- */
+/* Same definitions as aggie.purchases_summary: canceled orders are already out; line total = distribution amount
+ * else line amount, tax included; tax counts once per order line (repeat distributions carry repeat = 1);
+ * goods = non-freight total minus tax; freight = freight lines' total minus tax. */
+function decodePurchases(pack) {
+  const ix = {};
+  pack.cols.forEach((c, i) => { ix[c] = i; });
+  const d = pack.dict || {}, at = (name, i) => (d[name] ? d[name][i] : "") || "";
+  return pack.rows.map((r, n) => {
+    const total = r[ix.total] || 0, rep = r[ix.repeat] === 1, tax = r[ix.tax] == null ? 0 : r[ix.tax];
+    const taxc = rep ? 0 : tax;
+    return { i: n, date: r[ix.date], po: at("po", r[ix.po]), supplier: at("supplier", r[ix.supplier]), item: at("item", r[ix.item]),
+      catalog: at("catalog", r[ix.catalog]), category: at("category", r[ix.category]), account: at("account", r[ix.account]),
+      fund: (pack.funds || [])[r[ix.fund]] || "", uom: at("uom", r[ix.uom]), status: at("status", r[ix.status]),
+      qty: r[ix.qty], unit: r[ix.unit_price], tax, taxc, total, net: total - taxc, freight: r[ix.freight] === 1, repeat: rep };
+  });
+}
+/** Lines by PO creation date. A period that starts on or before openBelow (the first ledger date) has no lower limit, so
+ *  "All time" includes order lines older than the ledger. funds: array of fund codes, or null for every fund. */
+function selectPurchases(lines, o) {
+  const from = o.from || "", to = o.to || "9999-12-31", open = o.openBelow && from <= o.openBelow;
+  const fs = o.funds ? new Set(o.funds) : null;
+  return lines.filter(l => (open || !from || l.date >= from) && l.date <= to && (!fs || fs.has(l.fund)));
+}
+function purchaseTotals(lines) {
+  let goods = 0, tax = 0, freight = 0, total = 0;
+  for (const l of lines) { total += l.total; tax += l.taxc; if (l.freight) freight += l.net; else goods += l.net; }
+  return { lines: lines.length, goods, tax, taxPct: goods ? tax / goods : null, freight, total };
+}
+const PURCHASE_SEARCH_FIELDS = ["item", "catalog", "supplier", "po", "category", "account"];
+function searchPurchases(lines, text) {
+  const q = parseQuery(text);
+  if (!q.include.length && !q.exclude.length) return lines;
+  return lines.filter(l => matchQuery(q, PURCHASE_SEARCH_FIELDS.map(f => l[f]).join("\u0001").toLowerCase()));
+}
+const PURCHASE_VIEWS = [
+  { id: "lines", label: "Every order line" }, { id: "items", label: "By item" }, { id: "suppliers", label: "By supplier" },
+];
+const PURCHASE_COLUMNS = {
+  lines: [
+    { id: "date", label: "Date", dir: -1 }, { id: "supplier", label: "Supplier" }, { id: "item", label: "Item" },
+    { id: "catalog", label: "Catalog no.", optional: true }, { id: "qty", label: "Qty", num: true, kind: "qty", dir: -1 },
+    { id: "uom", label: "Unit" }, { id: "unit", label: "Unit price", num: true, kind: "price", dir: -1 },
+    { id: "tax", label: "Sales tax", num: true, kind: "money", dir: -1 }, { id: "total", label: "Line total", num: true, kind: "money", dir: -1 },
+    { id: "po", label: "PO number" }, { id: "status", label: "Status" }],
+  items: [
+    { id: "item", label: "Item" }, { id: "catalog", label: "Catalog no.", optional: true }, { id: "supplier", label: "Supplier" },
+    { id: "uom", label: "Unit" }, { id: "times", label: "Times ordered", num: true, kind: "int", dir: -1 },
+    { id: "qty", label: "Total qty", num: true, kind: "qty", dir: -1 }, { id: "first", label: "First price", num: true, kind: "price", dir: -1 },
+    { id: "latest", label: "Latest price", num: true, kind: "price", dir: -1 }, { id: "change", label: "Change", num: true, kind: "change", dir: -1 },
+    { id: "lowest", label: "Lowest", num: true, kind: "price", dir: -1 }, { id: "highest", label: "Highest", num: true, kind: "price", dir: -1 },
+    { id: "last", label: "Last ordered", dir: -1 }, { id: "flag", label: "Check" }],
+  suppliers: [
+    { id: "supplier", label: "Supplier" }, { id: "lines", label: "Order lines", num: true, kind: "int", dir: -1 },
+    { id: "pos", label: "Purchase orders", num: true, kind: "int", dir: -1 }, { id: "goods", label: "Goods", num: true, kind: "money", dir: -1 },
+    { id: "tax", label: "Sales tax", num: true, kind: "money", dir: -1 }, { id: "freight", label: "Freight and shipping", num: true, kind: "money", dir: -1 },
+    { id: "total", label: "Total", num: true, kind: "money", dir: -1 }, { id: "last", label: "Last order", dir: -1 }],
+};
+const normItem = s => String(s || "").toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+/** One row per item and supplier, the way aggie.price_history groups them. Lines must be in order (the pack is). */
+function groupItems(lines, flags) {
+  const f = flags || { up: 100, down: -50, label: "check unit or pack size" };
+  const map = new Map();
+  for (const l of lines) {
+    if (l.freight || l.repeat || !(l.unit > 0)) continue;
+    const key = (l.catalog || normItem(l.item));
+    if (!key) continue;
+    const k = key + "\u0001" + l.supplier.toLowerCase();
+    let g = map.get(k);
+    if (!g) { g = { members: [] }; map.set(k, g); }
+    g.members.push(l);
+  }
+  const rows = [];
+  for (const g of map.values()) {
+    const m = g.members.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.po < b.po ? -1 : a.po > b.po ? 1 : a.i - b.i));
+    const last = m[m.length - 1], first = m[0].unit, latest = last.unit;
+    const change = (latest / first - 1) * 100;
+    const prices = m.map(x => x.unit);
+    rows.push({ key: (last.catalog || normItem(last.item)) + "|" + last.supplier.toLowerCase(), members: m, v: {
+      item: last.item, catalog: last.catalog, supplier: last.supplier, uom: last.uom, times: m.length,
+      qty: m.reduce((a, x) => a + (x.qty || 0), 0), first, latest, change: m.length > 1 ? change : null,
+      lowest: Math.min(...prices), highest: Math.max(...prices), last: last.date,
+      flag: change > f.up || change < f.down ? f.label : "" } });
+  }
+  return rows;
+}
+function groupSuppliers(lines) {
+  const map = new Map();
+  for (const l of lines) {
+    const k = l.supplier.toLowerCase();
+    let g = map.get(k);
+    if (!g) { g = { name: l.supplier, pos: new Set(), lines: 0, goods: 0, tax: 0, freight: 0, total: 0, last: "" }; map.set(k, g); }
+    g.name = l.supplier || g.name; g.lines++; g.tax += l.taxc; g.total += l.total;
+    if (l.freight) g.freight += l.net; else g.goods += l.net;
+    if (l.po) g.pos.add(l.po);
+    if (l.date > g.last) g.last = l.date;
+  }
+  return [...map.values()].map(g => ({ key: g.name.toLowerCase(), v: { supplier: g.name || "(no supplier named)", lines: g.lines, pos: g.pos.size,
+    goods: g.goods, tax: g.tax, freight: g.freight, total: g.total, last: g.last } }));
+}
+function sortPurchaseRows(rows, sort, view) {
+  const cols = PURCHASE_COLUMNS[view], c = cols.find(x => x.id === sort.col) || cols[0];
+  return rows.slice().sort((a, b) => compareValues(a.v[c.id], b.v[c.id]) * sort.dir || (a.n || 0) - (b.n || 0));
+}
+const defaultPurchaseSort = view => ({ lines: { col: "date", dir: -1 }, items: { col: "times", dir: -1 }, suppliers: { col: "total", dir: -1 } }[view]);
+/**
+ * What the Purchases explorer shows. lines: the lines already limited by period and fund. opts: {view, query, sort, flags}.
+ * Returns {columns, rows (each {v, members?, n}), totals, matched}. The totals cover every matching order line, whatever the view.
+ */
+function purchaseView(lines, opts) {
+  const view = opts.view || "lines", found = searchPurchases(lines, opts.query);
+  const hasCatalog = lines.some(l => l.catalog);
+  const columns = PURCHASE_COLUMNS[view].filter(c => !c.optional || hasCatalog);
+  let rows;
+  if (view === "items") rows = groupItems(found, opts.flags);
+  else if (view === "suppliers") rows = groupSuppliers(found);
+  else rows = found.map(l => ({ key: String(l.i), line: l, v: { date: l.date, supplier: l.supplier, item: l.item, catalog: l.catalog, qty: l.qty, uom: l.uom,
+    unit: l.unit, tax: l.tax, total: l.total, po: l.po, status: l.status } }));
+  rows.forEach((r, n) => { r.n = n; });
+  const sort = opts.sort && columns.some(c => c.id === opts.sort.col) ? opts.sort : defaultPurchaseSort(view);
+  rows = sortPurchaseRows(rows, sort, view);
+  return { view, columns, rows, sort, totals: purchaseTotals(found), matched: found.length };
+}
+/** CSV rows for the view as shown (every row, not only the ones paged in). */
+function purchaseRows(res) {
+  const head = res.columns.map(c => c.label);
+  const out = [head];
+  for (const r of res.rows) out.push(res.columns.map(c => {
+    const v = r.v[c.id];
+    return c.kind === "change" && v != null ? Math.round(v * 10) / 10 : v;
+  }));
+  return out;
+}
+
 return {
   pad, parseISO, addMonths, monthStart, monthEnd, isMonthEnd, fiscalYear, fyStart, fyEnd, fiscalQuarter, monthLabel,
   shiftYear, yearEarlier, isPartialFy, fyLabel, fiscalYearsIn, partialWarning, presetPeriods,
   decode, hash53, assignKeys, lineContent, selectLines, MEASURES, lineValue, DIMENSIONS, SPLITS, TIME_DIMS, NO_VENDOR,
   dimInfo, compareValues, pivot, sortPivot, balances, statement, parseQuery, matchQuery, GRID_COLUMNS, cellText,
   haystack, columnMatcher, gridLines, csvCell, toCsv, pivotRows, makeNotesFile, readNotesFile, mergeStores,
+  decodePurchases, selectPurchases, purchaseTotals, searchPurchases, purchaseView, purchaseRows, groupItems, groupSuppliers,
+  PURCHASE_VIEWS, PURCHASE_COLUMNS,
 };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = Explorer;

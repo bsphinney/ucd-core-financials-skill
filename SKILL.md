@@ -119,7 +119,7 @@ Everything goes to `<folder>/out/`:
 | `usership.xlsx` (RCCI Tables 1 and 2) | yes | RCCI submission |
 | `checks.md`, `reports-needed.md`, `facts.json`, `AGENTS.md`, `internal/data/` | yes | you and the director; `AGENTS.md` tells an agent how to answer questions from the data tables |
 
-The dashboards' **Explore the ledger** sections (period bar, pivot table, statement, transactions grid, notes, CSV, print) work from ledger lines embedded in the page, with no file loading; the staff edition carries personnel only as yearly totals and no line text. Figure catalog: [figures](reference/figures.md).
+The dashboards' **Explore the ledger** sections (period bar, pivot table, statement, transactions grid, notes, CSV, print) work from ledger lines embedded in the page, with no file loading; with the PO spend report, "Search purchases" also searches every order line. The staff edition carries personnel only as yearly totals and no line text. Figure catalog: [figures](reference/figures.md).
 
 ### 6. Report back
 

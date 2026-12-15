@@ -156,6 +156,12 @@ Four things to try:
   quotes, or put a minus sign before a word to leave it out. Click a month in the "Statement for the
   chosen period" to jump to its lines.
 
+**Search for a single supply and see every time you bought it.** If you added the PO spend report, a
+section called "Search purchases" lets you type a product, catalog number, supplier, PO number, purchase
+category or account. Choose "Every order line" to see each purchase, "By item" to see what you paid over time
+(click an item to list every order of it), or "By supplier" to see what you spent with each company. The totals
+above the table (order lines, goods, sales tax, freight, total) change with your search and with the period.
+
 Every table has a "Download CSV" button, and "Print or save as PDF" prints just these sections. You
 can add a note to any line or rename a vendor; **notes and renames are saved in this browser only**,
 not in the file, so use "Export notes" to keep a copy or move them to another computer. The staff
@@ -218,7 +224,8 @@ the tool never tries to get past their bot checks.
 - The dashboard, the `internal` folder, the usership workbook and the paper check results
   contain dollar amounts and lab names. Keep them inside the core and its finance staff.
 - The staff edition removes individual salary and benefit accounts, the payroll by pay
-  cycle table, and every line description, vendor and journal name from the explorer.
+  cycle table, and every line description, vendor and journal name from the ledger explorer. Purchases are not personnel data, so the staff edition
+  keeps the purchases search (without the person who requested each order, which no edition carries).
 - Cardholder and traveller names in the GLIDE report are never read. Card vendors come from
   the merchant column only.
 - **Keep your core's folder somewhere safe and backed up.** It holds your exports, your

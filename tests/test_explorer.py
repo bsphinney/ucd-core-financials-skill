@@ -186,3 +186,70 @@ def test_a_20000_line_ledger_builds_a_page_under_6_mb(big):
         assert size < 6_000_000, (staff, size)
     d = _data(paths[False].read_text(encoding="utf-8"))
     assert len(d["explorer"]["rows"]) == 20000
+
+
+# ---------------------------------------------------------------- the purchases explorer
+def _po_frame(rows):
+    cols = ["po", "status", "supplier", "item", "catalog", "category", "qty", "uom", "unit_price", "tax", "line_amount", "line_no",
+            "dist_no", "account", "fund", "amount", "requester", "created"]
+    df = pd.DataFrame(rows, columns=cols)
+    df["created"] = pd.to_datetime(df["created"])
+    df["fy"] = df["created"].map(lambda d: d.year + (1 if d.month >= 7 else 0))
+    df["line_total"] = df["amount"]
+    return df
+
+
+def test_purchase_pack_matches_the_summary_rules(cfg):
+    from core_financials import aggie
+    from core_financials.explorer import build_purchases
+    po = _po_frame([
+        ["P1", "CLOSED", "Acme", "Tubes", "T1", "Lab", 2.0, "EA", 10.0, 1.5, 21.5, "1", "1", "522400", "12100", 12.0, "Pat Example", "2025-01-05"],
+        ["P1", "CLOSED", "Acme", "Tubes", "T1", "Lab", 2.0, "EA", 10.0, 1.5, 21.5, "1", "2", "522400", "12100", 9.5, "Pat Example", "2025-01-05"],
+        ["P2", "CANCELED", "Acme", "Gone", "", "Lab", 1.0, "EA", 5.0, 0.0, 5.0, "1", "1", "522400", "12100", 5.0, "Pat Example", "2025-02-05"],
+        ["P3", "CLOSED", "Acme", "Shipping", "", "Freight", float("nan"), "", float("nan"), 0.0, 8.0, "1", "1", "539000", "12100", 8.0, "Pat Example", "2025-03-05"],
+        ["P4", "CLOSED", "Temp Agency", "Temp worker", "", "Staffing", 1.0, "EA", 900.0, 0.0, 900.0, "1", "1", "501000", "12100", 900.0, "Pat Example", "2025-03-06"],
+    ])
+    for staff in (False, True):
+        pack = build_purchases(po, cfg, staff)
+        rows = pack["rows"]
+        names = [pack["dict"]["item"][r[pack["cols"].index("item")]] for r in rows]
+        assert "Gone" not in names                                           # canceled orders are left out
+        assert len(rows) == (3 if staff else 4) and pack["hidden_lines"] == (1 if staff else 0)
+        assert "Temp worker" not in names or not staff                       # personnel account lines hidden in staff
+        ix = {c: i for i, c in enumerate(pack["cols"])}
+        assert [r[ix["repeat"]] for r in rows if r[ix["po"]] and pack["dict"]["po"][r[ix["po"]]] == "P1"] == [0, 1]
+        assert [r[ix["freight"]] for r in rows if pack["dict"]["po"][r[ix["po"]]] == "P3"] == [1]
+        assert [r[ix["qty"]] for r in rows if pack["dict"]["po"][r[ix["po"]]] == "P3"] == [None]   # NaN never reaches the JSON
+        json.dumps(pack, allow_nan=False)
+        assert "requester" not in json.dumps(pack) and "Pat Example" not in json.dumps(pack)
+    assert aggie.purchases_summary(po)[0]["lines"] == 4
+
+
+def test_no_purchases_without_the_po_report(cfg):
+    from core_financials.explorer import build_purchases
+    assert build_purchases(None, cfg, False) is None
+    assert build_purchases(_po_frame([]), cfg, False) is None
+
+
+def test_sample_page_embeds_the_order_lines_in_both_editions_without_names(sample, tmp_path):
+    from core_financials import aggie
+    fin = F.compute_finance(sample["gl"], sample["cfg"], None, pnl=sample["balances"])
+    ag = {"purchases": aggie.purchases_summary(sample["po"]), "price_history": aggie.price_history(sample["po"])}
+    live = sample["po"][sample["po"]["status"] != "CANCELED"]
+    people = {n for n in sample["po"]["requester"] if n}
+    assert people
+    for staff in (False, True):
+        d = build_dashboard_data(fin, None, ag, [], sample["cfg"], staff=staff, gl=sample["gl"], po=sample["po"])
+        html = write_dashboard(d, sample["cfg"], tmp_path / f"s{staff}.html").read_text(encoding="utf-8")
+        px = _data(html)["purchase_x"]
+        assert len(px["rows"]) == len(live)                                  # staff: same view, no personnel-account PO lines in the sample
+        assert px["hidden_lines"] == 0
+        assert not any(n in html for n in people), "a requester name reached the page"
+        assert "buildPurchasesView" in html and "Search purchases" in html     # the UI code ships; labels come from explorer.js
+        assert "Every order line" in html and "By supplier" in html
+    assert _data(html)["explorer"] is not None
+
+
+def test_dashboard_json_for_agents_carries_no_purchase_lines(sample):
+    d = build_dashboard_data(F.compute_finance(sample["gl"], sample["cfg"], None), None, {}, [], sample["cfg"], staff=False)
+    assert d["purchase_x"] is None

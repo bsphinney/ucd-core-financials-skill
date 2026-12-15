@@ -41,6 +41,106 @@ function assessmentMonths(sec) {
       ...rows.map(r => [r.month, r.sales, r.expected, r.status === "not yet charged" ? null : r.charged, r.status === "not yet charged" ? null : r.difference, r.status, r.posted])]));
 }
 
+/* ---------- the Purchases explorer: order lines from the PO spend report ----------
+ * scope: null (no ledger, so no period or fund control) or {get(): {from, to, funds, openBelow}, text(): string}.
+ * Returns {redraw}. Pure logic is in explorer.js (purchaseView and friends). */
+function buildPurchasesView(scope) {
+  const P = D.purchase_x, E = Explorer;
+  if (!P) return null;
+  const all = E.decodePurchases(P), flags = { up: P.jump_up, down: P.jump_down, label: P.check_label };
+  const st = { view: "lines", q: "", sort: null, shown: 200, open: new Set(), res: null };
+  const sec = section("purchasex", "Search purchases",
+    "Search every order line from the PO spend report: type a supply, catalog number, supplier, PO number, purchase category or account, and see each time it was bought. Canceled purchase orders are left out.");
+  sec.classList.add("xsec");
+  sec.appendChild(el("div", null, `
+    <div class="xrow no-print">
+      <label for="px-view">Show <select id="px-view">${E.PURCHASE_VIEWS.map(v => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("")}</select></label>
+      <label for="px-q">Search <input type="search" id="px-q" class="wide" placeholder='microtubes "sequencing grade" -acme'></label>
+      <button type="button" class="act" id="px-csv">Download CSV</button>
+    </div>
+    <p class="note" id="px-scope"></p>
+    <div id="px-strip" class="grid g4" role="status"></div>
+    <div id="px-count" class="note"></div>
+    <div style="overflow-x:auto"><table class="gr" id="px-table"><caption class="sr">Purchases</caption><thead id="px-head"></thead><tbody id="px-body"></tbody></table></div>
+    <p><button type="button" class="act no-print" id="px-more" hidden>Show 200 more</button></p>
+    <p class="note" id="px-note"></p>`));
+  const $ = id => sec.querySelector("#" + id);
+  const cell = (c, v) => {
+    if (v == null || v === "") return c.kind === "change" ? "—" : "";
+    switch (c.kind) {
+      case "money": case "price": return usd2(v);
+      case "qty": return Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+      case "int": return Number(v).toLocaleString();
+      case "change": return (v > 0 ? "+" : "") + v.toFixed(0) + "%";
+      default: return esc(v);
+    }
+  };
+  function drawHead(res) {
+    $("px-head").innerHTML = `<tr>${res.columns.map(c => {
+      const on = res.sort.col === c.id;
+      return `<th scope="col" class="${c.num ? "num" : ""}" aria-sort="${on ? (res.sort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="sortbtn" data-col="${esc(c.id)}">${esc(c.label)}${on ? (res.sort.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
+    }).join("")}</tr>`;
+  }
+  function memberTable(r) {
+    return `<table><caption class="sr">Every order of this item</caption><thead><tr><th scope="col">Date</th><th scope="col">PO</th><th scope="col" class="num">Qty</th><th scope="col">Unit</th><th scope="col" class="num">Unit price</th><th scope="col" class="num">Sales tax</th><th scope="col" class="num">Line total</th></tr></thead><tbody>`
+      + r.members.map(m => `<tr><td>${esc(m.date)}</td><td>${esc(m.po)}</td><td class="num">${m.qty == null ? "" : Number(m.qty).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td><td>${esc(m.uom)}</td><td class="num">${usd2(m.unit)}</td><td class="num">${usd2(m.tax)}</td><td class="num">${usd2(m.total)}</td></tr>`).join("")
+      + `</tbody></table>`;
+  }
+  function drawBody(res) {
+    const shown = res.rows.slice(0, st.shown), n = res.columns.length, expand = res.view === "items";
+    $("px-body").innerHTML = shown.map(r => {
+      const open = expand && st.open.has(r.key);
+      const tds = res.columns.map(c => `<td class="${c.num ? "num" : ""}${c.id === "flag" && r.v.flag ? " neg" : ""}">${cell(c, r.v[c.id])}</td>`).join("");
+      const head = expand ? `<tr class="click drow" tabindex="0" role="button" aria-expanded="${open}" aria-label="${esc(r.v.item)}: show every order" data-k="${esc(r.key)}">${tds}</tr>` : `<tr>${tds}</tr>`;
+      return head + (open ? `<tr class="detail"><td colspan="${n}">${memberTable(r)}</td></tr>` : "");
+    }).join("") || `<tr><td colspan="${n}" class="note">No order lines match.</td></tr>`;
+    $("px-more").hidden = shown.length >= res.rows.length;
+  }
+  function redraw() {
+    const sc = scope ? scope.get() : {};
+    const lines = E.selectPurchases(all, sc);
+    const res = E.purchaseView(lines, { view: st.view, query: st.q, sort: st.sort, flags });
+    st.res = res;
+    const t = res.totals;
+    $("px-scope").textContent = scope
+      ? `Period and funds follow the Explore the ledger bar (${scope.text()}), by purchase order creation date. "All time" also includes order lines older than the first ledger date, so these totals can be larger than the ledger's.`
+      : "No ledger was loaded, so there is no period or fund choice: every order line is shown.";
+    $("px-strip").innerHTML = [["Order lines", t.lines.toLocaleString()], ["Goods", usd(t.goods)], ["Sales tax", usd(t.tax) + (t.taxPct == null ? "" : ` (${pct(t.taxPct, 1)} of goods)`)],
+      ["Freight and shipping", usd(t.freight)], ["Total", usd(t.total)]].map(([k, v]) => `<div class="kpi"><div class="l">${esc(k)}</div><div class="v" style="font-size:18px">${esc(v)}</div></div>`).join("");
+    const what = { lines: "order lines", items: "items (one row per item and supplier)", suppliers: "suppliers" }[st.view];
+    $("px-count").textContent = `${res.rows.length.toLocaleString()} ${what}${res.rows.length > st.shown ? `; showing the first ${st.shown.toLocaleString()}` : ""}. The totals above cover all ${t.lines.toLocaleString()} matching order lines.`;
+    drawHead(res); drawBody(res);
+    $("px-note").innerHTML = (st.view === "items" ? `A row is one item from one supplier (catalog number when the export has one, else the item description). Click a row, or press Enter on it, to list every order. Freight lines and lines with no unit price are left out of this view. A price change over +${esc(flags.up)}% or under ${esc(flags.down)}% is flagged "${esc(flags.label)}" because a different pack size or unit looks like a price change; check the order before relying on it. ` : "")
+      + "Amounts include sales tax; goods + sales tax + freight = total, as in the yearly table above."
+      + (P.hidden_lines ? ` ${P.hidden_lines.toLocaleString()} order line${P.hidden_lines === 1 ? "" : "s"} charged to personnel accounts ${P.hidden_lines === 1 ? "is" : "are"} left out of this edition.` : "");
+  }
+  let timer = null;
+  $("px-view").addEventListener("change", e => { st.view = e.target.value; st.sort = null; st.shown = 200; st.open = new Set(); redraw(); });
+  $("px-q").addEventListener("input", e => { st.q = e.target.value; st.shown = 200; clearTimeout(timer); timer = setTimeout(redraw, 150); });
+  $("px-head").addEventListener("click", e => {
+    const b = e.target.closest("button.sortbtn");
+    if (!b) return;
+    const col = b.dataset.col, cur = st.res.sort, c = st.res.columns.find(x => x.id === col);
+    st.sort = cur.col === col ? { col, dir: -cur.dir } : { col, dir: c.dir || 1 };
+    redraw();
+    const again = $("px-head").querySelector(`button.sortbtn[data-col="${col}"]`);
+    if (again) again.focus();
+  });
+  function toggle(tr) {
+    const k = tr.dataset.k;
+    if (st.open.has(k)) st.open.delete(k); else st.open.add(k);
+    drawBody(st.res);
+    const again = [...$("px-body").querySelectorAll("tr.drow")].find(x => x.dataset.k === k);
+    if (again) again.focus();
+  }
+  $("px-body").addEventListener("click", e => { const tr = e.target.closest("tr.drow"); if (tr) toggle(tr); });
+  $("px-body").addEventListener("keydown", e => { const tr = e.target.closest("tr.drow"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(tr); } });
+  $("px-more").addEventListener("click", () => { st.shown += 200; drawBody(st.res); $("px-count").textContent = $("px-count").textContent.replace(/; showing the first [\d,]+/, `; showing the first ${Math.min(st.shown, st.res.rows.length).toLocaleString()}`); });
+  $("px-csv").addEventListener("click", () => downloadCsv("purchases-" + st.view, E.purchaseRows(st.res)));
+  redraw();
+  return { redraw };
+}
+
 /* ---------- the explorer: period bar, pivot table, statement, transactions grid, notes ---------- */
 function buildExplorer() {
   const X = D.explorer;
@@ -448,7 +548,11 @@ function buildExplorer() {
   });
   $("vn-body").addEventListener("input", e => { if (e.target.id === "vn-q") { const pos = e.target.selectionStart; later(() => { drawVendors(); const q = $("vn-q"); q.focus(); q.setSelectionRange(pos, pos); }); } });
 
-  function redrawAll() { drawBar(); drawPivot(); drawStatement(); drawGrid(); }
+  const pvx = buildPurchasesView({
+    get: () => ({ from: S.from, to: S.to, funds: S.funds.size === nFunds ? null : [...S.funds], openBelow: X.data_min }),
+    text: () => `${periodText()}, ${fundText()}`,
+  });
+  function redrawAll() { drawBar(); drawPivot(); drawStatement(); drawGrid(); if (pvx) pvx.redraw(); }
   storeNote();
   drawVendors();
   const first = presets.find(p => p.id === startPreset) || presets.find(p => p.id === "all");

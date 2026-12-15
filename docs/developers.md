@@ -100,6 +100,12 @@ page, with no network call and no library.
 - `assets/explorer.js` is the pure logic (dates and fiscal years, period presets, line selection, pivot,
   statement and balances, search, CSV, notes files). It has no DOM access and works in Node and the browser.
   `assets/explorer_ui.js` is the page code. `dashboard.py` inlines both into the template.
+- `explorer.build_purchases(po, cfg, staff)` packs the PO spend report's order lines into `DATA.purchase_x` (`cols`,
+  dictionary-coded text, `funds`, `hidden_lines`, the price-jump thresholds) with the freight and repeat-distribution
+  flags that `aggie.purchases_summary` and `aggie.price_history` use, so the page's totals and By item view match
+  them. `build_dashboard_data(..., po=po)` adds it; the requester is never carried. The logic is `purchaseView` and
+  friends in `assets/explorer.js` (tests: `node --test tests/js/purchases.test.js`), the page code is
+  `buildPurchasesView` in `assets/explorer_ui.js`.
 - `finance.assessment()["by_month"]` and `finance.fy_opening()` are the two figures computed in Python.
   The `project` column is read from the GL and written to `ledger.csv`.
 - Run the JavaScript tests with `node --test tests/js/explorer.test.js` (Node 18 or newer); `pytest` runs them too

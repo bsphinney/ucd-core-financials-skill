@@ -112,6 +112,27 @@ browser from those lines; the only figures computed in Python are the opening ba
 - **Vendors.** The supplier on a line comes from the GL export's supplier column, which only some exports carry
   (the wide Subledger Detail layout does; the standard transaction listing usually does not). Without it the vendor
   view shows "(no supplier named in the export)"; the PO spend report's supplier lists are separate.
+- **Search purchases** (needs the PO spend report; the page carries every order line that counts, canceled purchase
+  orders left out, with no requester or other person's name). Definitions are those of the yearly Purchases table:
+  line total = the distribution amount, else the line amount, and it includes sales tax; sales tax counts once per
+  order line even when the line has several distributions; freight = lines whose item or purchase category
+  mentions freight, shipping or handling, without their tax; goods = every other line without its tax; total =
+  the sum of line totals (goods + sales tax + freight). The strip above the table covers every order line that
+  matches the search, in every view.
+  - *Period* is the purchase order's creation date, and the fund selector uses the charge fund. "All time" has no
+    lower limit, so it also includes order lines dated before the first ledger date.
+  - *Search* uses the same rules as the transactions grid (all words must match, "exact phrase", -word to leave
+    out) over item, catalog number, supplier, PO number, purchase category and account.
+  - *Every order line* lists date, supplier, item, catalog number (only if some line has one), quantity, unit,
+    unit price, sales tax, line total, PO number and status.
+  - *By item* is the price-history table computed for the chosen period: items are grouped by catalog number, else
+    by description (case and spacing ignored), always with the supplier; freight lines, repeat distributions of a
+    line and lines with no unit price are skipped; first and latest price are the earliest and latest order in the
+    period; a change over +100% or under -50% is flagged "check unit or pack size". Over all time it equals the
+    price-history table. Opening a row lists each order of the item.
+  - *By supplier* gives order lines, distinct purchase orders, goods, sales tax, freight, total and last order date.
+  - *Staff edition.* The same view; order lines charged to a personnel account are left out (as they are from the
+    suppliers-by-account table) and the page says how many.
 - **Notes and renames** live in the browser's localStorage under a key for the core and edition, keyed by a content
   hash of each line (date or fiscal year, fund, account, journal, description, supplier, amount, plus an occurrence
   count for identical lines), so they survive rebuilds from the same export. They are not in the file.

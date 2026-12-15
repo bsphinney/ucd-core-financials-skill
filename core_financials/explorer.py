@@ -117,3 +117,48 @@ def build_explorer(gl: pd.DataFrame, cfg, fin: dict, staff: bool) -> dict | None
         out["dict"]["cycle"] = cycles.values
         out["cycle_labels"] = {k: CYCLE_LABELS[k] for k in CYCLE_LABELS}
     return out
+
+
+# ---------------------------------------------------------------- order lines (PO spend report)
+PURCHASE_COLS = ["date", "po", "supplier", "item", "catalog", "category", "account", "fund", "uom", "status",
+                 "qty", "unit_price", "tax", "total", "freight", "repeat"]
+
+
+def _num(v):
+    return None if v is None or pd.isna(v) else round(float(v), 4)
+
+
+def build_purchases(po: pd.DataFrame | None, cfg, staff: bool) -> dict | None:
+    """Every counted order line (canceled purchase orders left out) for the Purchases explorer.
+
+    Same lines and same definitions as aggie.purchases_summary and aggie.price_history, so the page's totals and
+    price changes match the tables Python writes. The spend report's requester is never carried. In the staff
+    edition lines charged to a personnel account are left out, as they already are from the suppliers-by-account
+    table; `hidden_lines` says how many."""
+    from . import aggie
+    if po is None or not len(po):
+        return None
+    p = aggie._live(po)
+    hidden = 0
+    if staff:
+        keep = ~p["account"].map(lambda a: _personnel_account(a, cfg.personnel_prefixes))
+        hidden = int((~keep).sum())
+        p = p[keep]
+    if not len(p):
+        return None
+    # Counted-once tax needs the repeat flag over the same lines the summary uses (all live lines).
+    rep = aggie._repeat_of_line(aggie._live(po)).reindex(p.index)
+    freight = aggie._is_freight(p)
+    order = p.assign(frt=freight, rpt=rep).sort_values(["created", "po", "line_no"], kind="stable")
+    names = {k: _Dict() for k in ("po", "supplier", "item", "catalog", "category", "account", "uom", "status")}
+    funds = _Dict()
+    rows = []
+    for r in order.itertuples(index=False):
+        rows.append([r.created.strftime("%Y-%m-%d"), names["po"].add(r.po), names["supplier"].add(r.supplier),
+                     names["item"].add(r.item), names["catalog"].add(r.catalog), names["category"].add(r.category),
+                     names["account"].add(r.account), funds.add(r.fund), names["uom"].add(r.uom),
+                     names["status"].add(r.status), _num(r.qty), _num(r.unit_price), _num(r.tax),
+                     _num(r.line_total) or 0, 1 if r.frt else 0, 1 if r.rpt else 0])
+    return {"cols": PURCHASE_COLS, "rows": rows, "dict": {k: v.values for k, v in names.items()},
+            "funds": funds.values, "hidden_lines": hidden,
+            "jump_up": aggie.PRICE_JUMP_UP, "jump_down": aggie.PRICE_JUMP_DOWN, "check_label": aggie.CHECK_PACK}

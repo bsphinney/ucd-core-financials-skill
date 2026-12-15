@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from . import SKILL_ROOT, __version__
-from .explorer import build_explorer
+from .explorer import build_explorer, build_purchases
 
 TEMPLATE = SKILL_ROOT / "assets" / "dashboard_template.html"
 VENDOR = [SKILL_ROOT / "assets" / "vendor" / n for n in
@@ -50,7 +50,7 @@ def _redact_fin(fin: dict, cfg) -> dict:
     return fin
 
 
-def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool, gl=None) -> dict:
+def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool, gl=None, po=None) -> dict:
     """Everything the page shows. Pass `gl` (the classified ledger) to add the explorer's line data."""
     aggie = copy.deepcopy(aggie or {})
     use = copy.deepcopy(use) if use else None
@@ -83,6 +83,7 @@ def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool, gl=Non
     explorer = build_explorer(gl, cfg, fin, staff) if gl is not None and fin else None
     return {
         "explorer": explorer,
+        "purchase_x": build_purchases(po, cfg, staff),
         "meta": {"core_name": cfg.core_name, "short_name": cfg.short_name, "generated": date.today().isoformat(),
                  "staff": staff, "version": __version__, "brand": cfg.brand,
                  "assessment_note": cfg.assessment_note,
