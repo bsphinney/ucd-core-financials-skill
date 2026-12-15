@@ -81,8 +81,30 @@ out in the release notes.
 
 `group` never carries PPMS's "(Inactive) " prefix; `inactive` says so instead.
 
+The page's embedded explorer lines are not a stable format; read `ledger.csv` instead.
+
 `out/AGENTS.md` and `out/internal/data/` (every ledger line and order line) are what an AI
 agent reads to answer questions about the core.
+
+## The dashboard explorer (v0.5.0)
+
+The "Explore the ledger", pivot, statement and transactions sections are driven by ledger lines embedded in the
+page, with no network call and no library.
+
+- `core_financials/explorer.py` packs the classified ledger into `DATA.explorer`: `cols` names the columns of each
+  row in `rows`; text columns are dictionary-coded (`dict.source`, `jcat`, `supplier`, `project`, `journal`,
+  `desc`; index 0 is the empty string); `accounts` is `[code, description, role, category, personnel]`; also
+  `funds`, `coverage` (months per fiscal year), `complete_fys`, `fy_opening`, `data_min`, `data_max`.
+  The staff edition is built by the same function with `staff=True`: personnel lines become one
+  `fy_total` row per fiscal year and group, and all free text is dropped.
+- `assets/explorer.js` is the pure logic (dates and fiscal years, period presets, line selection, pivot,
+  statement and balances, search, CSV, notes files). It has no DOM access and works in Node and the browser.
+  `assets/explorer_ui.js` is the page code. `dashboard.py` inlines both into the template.
+- `finance.assessment()["by_month"]` and `finance.fy_opening()` are the two figures computed in Python.
+  The `project` column is read from the GL and written to `ledger.csv`.
+- Run the JavaScript tests with `node --test tests/js/explorer.test.js` (Node 18 or newer); `pytest` runs them too
+  and skips with a message when Node is missing. `tests/test_explorer.py` checks the packed lines, the staff
+  edition for personnel leaks, and the page size for a made-up 20,000-line ledger (under 6 MB).
 
 ## How Claude uses the skill
 

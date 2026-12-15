@@ -135,6 +135,32 @@ Once the reports are built, ask Claude in plain words. For example:
 
 The answers contain dollar amounts and lab names, so keep them inside the core.
 
+## Digging into the numbers yourself
+
+Near the bottom of the dashboard is a section called **Explore the ledger**. It works like a
+pivot table, but you don't load any file: the ledger is already inside the page, and nothing is
+sent anywhere. Pick a period at the top (one click for the latest month, this fiscal year so far,
+last fiscal year, the last 12 months, all time, or any single fiscal year), and everything below
+follows it. A year that has fewer than twelve months of data is marked "(partial)", and the page
+warns you if you are comparing a partial year with a full one.
+
+Four things to try:
+
+- **See where the money went.** Under "Analyze", click "Operating costs by category by fiscal
+  year". Click any row to list the ledger lines behind it.
+- **Share without dollars.** Tick "Percentages only". Every cell becomes a share of its column and
+  no dollar amount appears, in the table or in its downloaded file.
+- **Compare with last year.** Click "Category vs a year earlier" to see this period next to the same
+  period a year before, with the change and the percent change.
+- **Find one payment.** In "Transactions", type several words (all must match), put a phrase in
+  quotes, or put a minus sign before a word to leave it out. Click a month in the "Statement for the
+  chosen period" to jump to its lines.
+
+Every table has a "Download CSV" button, and "Print or save as PDF" prints just these sections. You
+can add a note to any line or rename a vendor; **notes and renames are saved in this browser only**,
+not in the file, so use "Export notes" to keep a copy or move them to another computer. The staff
+edition shows personnel only as yearly totals, with no line descriptions.
+
 ## What the financial report looks like
 
 These figures are from a fictional "Example Core" that comes with the skill. Every number
@@ -191,8 +217,8 @@ the tool never tries to get past their bot checks.
   counts and days only: no dollar amounts, no lab, PI or person names.
 - The dashboard, the `internal` folder, the usership workbook and the paper check results
   contain dollar amounts and lab names. Keep them inside the core and its finance staff.
-- The staff edition removes individual salary and benefit accounts and the payroll by pay
-  cycle table.
+- The staff edition removes individual salary and benefit accounts, the payroll by pay
+  cycle table, and every line description, vendor and journal name from the explorer.
 - Cardholder and traveller names in the GLIDE report are never read. Card vendors come from
   the merchant column only.
 - **Keep your core's folder somewhere safe and backed up.** It holds your exports, your

@@ -61,6 +61,60 @@ sum to expense; each group equals its accounts; PPMS revenue by year = total.
   name ("Campus Income Assessment - February 2024"), because campus posts each charge at
   the end of the following month; without a named month, the posting month is used.
   Months after the most recent charge are listed as "not yet charged", not as mismatches.
+- **Month-by-month table** (dashboard, internal): sales month, external sales, expected (rate × sales), charged,
+  difference (charged − expected, to the cent), status (matches, differs, not yet charged) and the date the charge
+  was posted. The match rate above is counted from these same rows, so the two cannot disagree. A charge for a
+  month with no external sales is listed and marked "differs".
+
+## Explore the ledger (dashboard)
+
+Every ledger line is embedded in the page (date, fund, account, journal source and category, supplier, project,
+journal name, line description, amount), so the explorer needs no file loading. Everything below is computed in the
+browser from those lines; the only figures computed in Python are the opening balances and the assessment table.
+
+- **Period.** From and To are inclusive dates. Presets are measured from the last date in the ledger, not today:
+  latest month, the month before, fiscal year to date, last fiscal year (the latest complete one), last 12 months,
+  all time, and one button per fiscal year in the data. The fiscal year runs 1 July to 30 June.
+- **Partial year rule.** A fiscal year with fewer than 12 months of data (a month counts if any operating-fund line
+  falls in it) is labelled "(partial)". If the chosen period includes partial and full years, a one-line warning
+  says not to compare them. "Same period a year earlier" shifts both dates back one year.
+- **Measures.**
+  - *Money out* is the gross debit side: the sum of positive-amount lines, before credits are netted. *Money in* is
+    the gross credit side (negative amounts, sign flipped). *Net* is in minus out, so surplus is positive. The
+    carry-forward account (300001) is left out of all three, because it is last year's balance, not activity.
+  - *Operating costs, net of credits* is the repo's own expense total: the sum of amounts on class-5 accounts (the
+    `expense` role), with credits such as vacation usage netted against costs. Revenue, the campus income
+    assessment, bad-debt write-offs and appropriations are not included. For the whole ledger it equals "Total
+    expense" in the overview; no second classification is used.
+  - *Number of lines* counts ledger lines.
+- **Percentages only.** Each cell is its share of its column total (in the chosen measure), so each column totals
+  100%. A share is the cell divided by the column total, so a credit row in a cost column is a negative percentage. No dollar amount is written to
+  the table, its drill-down (disabled) or its CSV, whose headers say "% of column".
+- **Same period a year earlier.** Two columns (this period, the same dates a year before) plus Change (difference)
+  and Change % (change over the earlier value; blank when the earlier value is zero; the denominator is the size of the earlier value). In percentages-only mode only
+  the share points are shown.
+- **Statement.** Money in, money out and net for the period and funds chosen, by month, and by category. An
+  opening and closing balance are shown only when they can be supported: the opening balance is the Department
+  P&L's beginning balance for the fiscal year the period starts in (rolled forward through complete years), plus the
+  net of the lines between that year's start and the period's start. It is shown only for all of the core's funds
+  together, only when the ledger has every month from the year's start to the end of the period, and only when no
+  line in that stretch is on an account outside revenue and expense. The closing balance is the opening balance plus
+  the net of the period (a period running past the last ledger date closes where the ledger ends). Otherwise the page shows in,
+  out and net and says why there is no balance (no P&L loaded, a gap in the months, a partial first year, a fund filter,
+  or a part-year period in the staff edition). The carry-forward account (300001) is not used as an opening balance, because its
+  meaning cannot be checked from the ledger.
+- **Staff edition.** Personnel lines are not embedded. Each fiscal year's personnel groups are carried as one
+  yearly total per group (the same totals the staff edition shows elsewhere), all funds together, and are counted
+  only when the period covers whole fiscal years; month and quarter splits show them in a "Whole-year totals"
+  column. All line text (journal, description, supplier) is removed, and the vendor and pay-cycle views are
+  hidden. Because personnel credits (such as vacation usage) are netted inside the yearly totals, the staff edition's
+  money in and money out are each lower than the full edition's by the same amount; net is identical.
+- **Vendors.** The supplier on a line comes from the GL export's supplier column, which only some exports carry
+  (the wide Subledger Detail layout does; the standard transaction listing usually does not). Without it the vendor
+  view shows "(no supplier named in the export)"; the PO spend report's supplier lists are separate.
+- **Notes and renames** live in the browser's localStorage under a key for the core and edition, keyed by a content
+  hash of each line (date or fiscal year, fund, account, journal, description, supplier, amount, plus an occurrence
+  count for identical lines), so they survive rebuilds from the same export. They are not in the file.
 
 ## Per-dollar split
 
