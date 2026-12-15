@@ -48,6 +48,43 @@ function assessmentPanel(host) {
     ...rows.map(r => [r.month, r.sales, r.expected, r.status === "not yet charged" ? null : r.charged, r.status === "not yet charged" ? null : r.difference, r.status, r.posted])];
 }
 
+/* ---------- the bar chart above a list of search results ----------
+ * host: an empty element. series: [{name, label, color}]. onPick(bar, step): optional, called when a bar is clicked.
+ * Returns {draw(lines, {from, to, values, title, note})}. The sums are in explorer.js (timeBars). */
+function resultBars(host, series, onPick) {
+  const E = Explorer;
+  let step = "month", chart = null, last = null;
+  host.innerHTML = `<div class="xrow no-print"><label>One bar per <select class="rb-step">${E.BAR_STEPS.map(s => `<option value="${s.id}">${esc(s.label.toLowerCase())}</option>`).join("")}</select></label></div>
+    <h4 class="rb-title"></h4><div class="rb-box"></div><p class="note rb-note"></p>
+    <details class="rb-table no-print"><summary>Show these bars as a table</summary><div></div></details>`;
+  const $ = c => host.querySelector(c);
+  function draw(lines, o) {
+    last = [lines, o];
+    if (chart) { chart.destroy(); chart = null; }
+    const bars = lines.length ? E.timeBars(lines, { ...o, step }) : [];
+    host.hidden = !bars.length;
+    $(".rb-box").innerHTML = "";
+    if (!bars.length) return;
+    const used = series.filter(s => bars.some(b => Math.abs(b[s.name]) >= 0.005));
+    const stepName = E.BAR_STEPS.find(s => s.id === step).label.toLowerCase();
+    $(".rb-title").textContent = `${o.title} by ${stepName}`;
+    $(".rb-note").textContent = o.note || "";
+    $(".rb-table div").innerHTML = `<table><thead><tr><th scope="col">${esc(stepName[0].toUpperCase() + stepName.slice(1))}</th><th scope="col" class="num">Lines</th>${used.map(s => `<th scope="col" class="num">${esc(s.label)}</th>`).join("")}</tr></thead><tbody>`
+      + bars.map(b => `<tr><td>${esc(b.label)}</td><td class="num">${b.count.toLocaleString()}</td>${used.map(s => `<td class="num">${usd2(b[s.name])}</td>`).join("")}</tr>`).join("") + `</tbody></table>`;
+    if (typeof Chart === "undefined") return;
+    const c = canvas($(".rb-box"), "short");
+    c.setAttribute("role", "img");
+    c.setAttribute("aria-label", `${$(".rb-title").textContent}. The same numbers are in the table below.`);
+    chart = new Chart(c, { type: "bar", data: { labels: bars.map(b => b.label), datasets: used.map(s => ({ label: s.label, data: bars.map(b => b[s.name]), backgroundColor: s.color, borderRadius: 3, maxBarThickness: 48 })) },
+      options: { animation: false, maintainAspectRatio: false, scales: { y: moneyAxis(), x: { grid: { display: false } } },
+        plugins: { legend: { display: used.length > 1, position: "bottom" }, tooltip: { callbacks: { label: t => `${t.dataset.label}: ${usd2(t.parsed.y)}`, footer: t => { const n = bars[t[0].dataIndex].count; return `${n.toLocaleString()} line${n === 1 ? "" : "s"}`; } } } } } });
+    if (onPick) clickChart(chart, i => { if (bars[i]) onPick(bars[i], step); });
+  }
+  $(".rb-step").addEventListener("change", e => { step = e.target.value; if (last) draw(...last); });
+  return { draw, clear: () => { last = null; if (chart) { chart.destroy(); chart = null; } host.hidden = true; } };
+}
+const SEARCH_HELP = 'Words must all match. Use OR for either one, NOT (or -word) to leave one out, ( ) to group, and "quotes" for an exact phrase.';
+
 /* ---------- the Purchases view: order lines from the PO spend report ----------
  * host: the tab panel to fill. scope: null (no ledger, so no period or fund control) or {get(): {from, to, funds, openBelow}, text()}.
  * Returns {redraw, setQuery(q), csvRows()}. Pure logic is in explorer.js (purchaseView and friends). */
@@ -63,6 +100,7 @@ function buildPurchasesView(host, scope) {
     </div>
     <p class="note" id="px-scope"></p>
     <div id="px-strip" class="grid g4" role="status"></div>
+    <div id="px-bars" hidden></div>
     <div id="px-count" class="note"></div>
     <div style="overflow-x:auto"><table class="gr" id="px-table"><caption class="sr">Purchases</caption><thead id="px-head"></thead><tbody id="px-body"></tbody></table></div>
     <p><button type="button" class="act no-print" id="px-more" hidden>Show 200 more</button></p>
@@ -99,6 +137,8 @@ function buildPurchasesView(host, scope) {
     }).join("") || `<tr><td colspan="${n}" class="note">No order lines match.</td></tr>`;
     $("px-more").hidden = shown.length >= res.rows.length;
   }
+  const lastOrder = all.reduce((d, l) => (l.date > d ? l.date : d), "");
+  const bars = resultBars($("px-bars"), [{ name: "total", label: "Total with tax and freight", color: GOLD }]);
   function redraw() {
     const sc = scope ? scope.get() : {};
     const lines = E.selectPurchases(all, sc);
@@ -113,6 +153,10 @@ function buildPurchasesView(host, scope) {
     const what = { lines: "order lines", items: "items (one row per item and supplier)", suppliers: "suppliers" }[st.view];
     $("px-count").textContent = `${res.rows.length.toLocaleString()} ${what}${res.rows.length > st.shown ? `; showing the first ${st.shown.toLocaleString()}` : ""}. The totals above cover all ${t.lines.toLocaleString()} matching order lines.`;
     drawHead(res); drawBody(res);
+    const cut = !sc.to || sc.to > lastOrder;   // never draw empty bars after the spend report ends: nothing is known there
+    bars.draw(res.found, { from: sc.from && sc.from <= lastOrder ? sc.from : "", to: cut ? lastOrder : sc.to, values: { total: l => l.total },
+      title: st.q.trim() ? `Spending on "${st.q.trim()}"` : "Spending on purchase orders",
+      note: `Bars add up to the Total above, by purchase order date.${cut ? ` The newest order in the spend report is dated ${lastOrder}; later orders are not in it.` : ""}` });
     $("px-note").innerHTML = (st.view === "items" ? `A row is one item from one supplier (catalog number when the export has one, else the item description). Click a row, or press Enter on it, to list every order. Freight lines and lines with no unit price are left out of this view. A price change over +${esc(flags.up)}% or under ${esc(flags.down)}% is flagged "${esc(flags.label)}" because a different pack size or unit looks like a price change; check the order before relying on it. ` : "")
       + "Amounts include sales tax; goods + sales tax + freight = total, as in the yearly table in the full report."
       + (P.hidden_lines ? ` ${P.hidden_lines.toLocaleString()} order line${P.hidden_lines === 1 ? "" : "s"} charged to personnel accounts ${P.hidden_lines === 1 ? "is" : "are"} left out of this edition.` : "");
@@ -138,7 +182,7 @@ function buildPurchasesView(host, scope) {
   $("px-body").addEventListener("keydown", e => { const tr = e.target.closest("tr.drow"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(tr); } });
   $("px-more").addEventListener("click", () => { st.shown += 200; drawBody(st.res); $("px-count").textContent = $("px-count").textContent.replace(/; showing the first [\d,]+/, `; showing the first ${Math.min(st.shown, st.res.rows.length).toLocaleString()}`); });
   redraw();
-  return { redraw, setQuery: q => { st.q = q; st.shown = 200; redraw(); }, csvRows: () => E.purchaseRows(st.res), view: () => st.view };
+  return { redraw, setQuery: q => { st.q = q; st.shown = 200; redraw(); }, csvRows: () => E.purchaseRows(st.res), view: () => st.view, totals: () => st.res.totals };
 }
 
 /* ---------- the Explore panel: fund cards, period, tabs ---------- */
@@ -211,6 +255,15 @@ function buildExplorer() {
       <div role="tablist" id="x-tabs" aria-label="Explore views">${TABS.map(t => `<button type="button" role="tab" id="tab-${t}" data-tab="${t}" aria-controls="tp-${t}" aria-selected="false" tabindex="-1">${esc(TAB_LABEL[t])}</button>`).join("")}</div>
       <div class="tabtools">
         <button type="button" class="act" id="x-csv">Download CSV</button>
+        <details class="notesmenu" id="x-agent"><summary>Export → Agent</summary><div>
+          <p class="note">Saves a prompt that tells an AI agent where your data files are and what you are looking at now. The numbers stay in the files.</p>
+          <label for="x-agent-q">Your question (optional)</label>
+          <textarea id="x-agent-q" rows="3" maxlength="2000" placeholder="What drove the rise in lab supplies this year?"></textarea>
+          <button type="button" class="act" id="x-agent-save">Save prompt file</button>
+          <button type="button" class="act" id="x-agent-copy">Copy prompt</button>
+          <p class="note" id="x-agent-msg" role="status"></p>
+          <p class="note">The agent must be able to open files on this computer (Claude Code, for example). Use only an AI service your campus allows for internal financial data.</p>
+        </div></details>
         <button type="button" class="act" id="x-print">Print or save as PDF</button>
         <details class="notesmenu"><summary>Notes</summary><div>
           <p class="note" id="x-store-note"></p>
@@ -248,12 +301,12 @@ function buildExplorer() {
     try { history.replaceState(null, "", E.encodeHash(S.tab, p)); } catch (e) { /* a file opened some odd way: the address just isn't updated */ }
   }
   const OPENS_TX = "Typing here opens the Transactions tab with your search.";
-  const TAB_HELP = { statement: OPENS_TX, transactions: "Words must all match; use \"an exact phrase\" and -word to leave one out.", analyze: OPENS_TX,
-    purchases: "Words must all match; use \"an exact phrase\" and -word to leave one out.", assessment: OPENS_TX };
+  const TAB_HELP = { statement: OPENS_TX, transactions: SEARCH_HELP, analyze: OPENS_TX,
+    purchases: SEARCH_HELP, assessment: OPENS_TX };
   function setSearchBox() {
     const box = $("x-q"), buying = S.tab === "purchases";
     box.value = buying ? S.q.pu : S.q.tx;
-    box.placeholder = buying ? 'microtubes "sequencing grade" -acme' : 'lab supplies "service contract" -freight';
+    box.placeholder = buying ? '(microtubes OR tips) NOT acme' : '(supplies OR "service contract") NOT freight';
     box.setAttribute("aria-label", buying ? "Search purchases" : "Search ledger lines");
     $("x-qhelp").textContent = (buying ? "Searching purchases. " : "Searching ledger lines. ") + (TAB_HELP[S.tab] || "");
   }
@@ -401,19 +454,22 @@ function buildExplorer() {
   let timer = null;
   const later = fn => { clearTimeout(timer); timer = setTimeout(fn, 150); };
   if (X) {
-    tp("transactions").innerHTML = `<p class="tabintro">Look through every ledger line in the period and fund above. Type in the search box at the top (every word must match; "an exact phrase" in quotes; a minus before a word leaves it out), filter any column, click a heading to sort, and add a note to a line.</p>
+    tp("transactions").innerHTML = `<p class="tabintro">Look through every ledger line in the period and fund above. Type in the search box at the top (words must all match, or combine them with AND, OR, NOT and brackets), filter any column, click a heading to sort, and add a note to a line.</p>
       <div class="xrow no-print">
         <details class="colpick"><summary>Columns</summary><div>${gridCols.map(c => `<label><input type="checkbox" class="gr-col" value="${esc(c.id)}"${S.gr.cols.includes(c.id) ? " checked" : ""}> ${esc(c.label)}</label>`).join("")}</div></details>
         <button type="button" class="act" id="gr-clear">Clear search and filters</button>
       </div>
       <div id="gr-chips"></div>
       <div id="gr-count" class="note" role="status"></div>
+      <div id="gr-bars" hidden></div>
       <div style="overflow-x:auto"><table class="gr" id="gr-table"><thead id="gr-head"></thead><tbody id="gr-body"></tbody></table></div>
       <p><button type="button" class="act no-print" id="gr-more" hidden>Show 200 more</button></p>
       <details class="vnames no-print" id="vn" ${hasVendors ? "" : "hidden"}><summary>Vendor names</summary><div id="vn-body"></div></details>
       <p class="note">Amounts are as posted: costs are positive and income is negative. Journal names and line descriptions are the ledger's own words.${staff ? " In the staff edition the lines carry no supplier, journal name or description, and personnel is not listed line by line." : ""}</p>`;
     draw.transactions = drawGrid;
   }
+  const grBars = X ? resultBars($("gr-bars"), [{ name: "out", label: "Money out", color: BAD }, { name: "in", label: "Money in", color: GOOD }],
+    (b, step) => { if (step === "month") { S.gr.focus = { month: b.key, text: "Month: " + E.monthLabel(b.key) }; S.gr.shown = 200; drawGrid(); } }) : null;
   function gridSource() {
     const fo = S.gr.focus;
     if (fo && fo.ids) return [...fo.ids].map(i => lines[i]).filter(l => l && !l.agg);
@@ -447,7 +503,7 @@ function buildExplorer() {
   }
   function drawGridBody(cols) {
     cols = cols || gridCols.filter(c => S.gr.cols.includes(c.id));
-    if (!S.gr.focus || !S.gr.focus.ids) { if (!periodOK()) { $("gr-body").innerHTML = ""; $("gr-count").textContent = ""; $("gr-more").hidden = true; return; } }
+    if (!S.gr.focus || !S.gr.focus.ids) { if (!periodOK()) { $("gr-body").innerHTML = ""; $("gr-count").textContent = ""; $("gr-more").hidden = true; grBars.clear(); return; } }
     const base = gridSource();
     const rows = E.gridLines(base, { query: S.q.tx, colFilters: S.gr.colf, cols: gridCols.map(c => c.id), sort: S.gr.sort, ctx: { renames: store.vendors, notes: store.notes } });
     S.gr.rows = rows;
@@ -456,6 +512,10 @@ function buildExplorer() {
     const sum = rows.reduce((a, l) => a + l.amount, 0);
     $("gr-count").textContent = `${rows.length.toLocaleString()} matching line${rows.length === 1 ? "" : "s"} of ${base.length.toLocaleString()} ${S.gr.focus && S.gr.focus.ids ? "chosen" : "in the period"}${shown.length < rows.length ? `; showing the first ${shown.length.toLocaleString()}` : ""}. Total of matching lines: ${usd2(sum)}.`;
     $("gr-more").hidden = shown.length >= rows.length;
+    const fo = S.gr.focus, whole = !(fo && (fo.ids || fo.month));   // chosen lines or one month: cover just those
+    grBars.draw(rows, { from: whole ? (S.from > X.data_min ? S.from : X.data_min) : "", to: whole ? (S.to < X.data_max ? S.to : X.data_max) : "",
+      values: { out: l => E.lineValue(l, "out"), in: l => E.lineValue(l, "in") }, title: "Matching lines",
+      note: "Money out is charges and money in is income and credits, by ledger date. Click a monthly bar to list only that month. Carry-forward balances are not drawn." });
   }
   function gridCsv() {
     const cols = gridCols.filter(c => S.gr.cols.includes(c.id)), cx = { renames: store.vendors, notes: store.notes };
@@ -778,6 +838,44 @@ function buildExplorer() {
     else if (S.tab === "analyze") pivotCsv();
     else if (S.tab === "purchases") { if (pvx) downloadCsv("purchases-" + pvx.view(), pvx.csvRows()); }
     else if (S.tab === "assessment" && assessRows) downloadCsv("assessment-by-month", assessRows);
+  });
+  /* where the page's own folder is: from the address when the file was opened directly, else as recorded by the build */
+  function dataFolder() {
+    if (location.protocol === "file:") {
+      let d = location.pathname;
+      try { d = decodeURIComponent(d); } catch (e) { /* keep it as it is */ }
+      d = d.replace(/\/[^/]*$/, "");
+      return /^\/[A-Za-z]:/.test(d) ? d.slice(1).replace(/\//g, "\\") : d;
+    }
+    return (M.agent || {}).folder || "";
+  }
+  function agentText() {
+    const view = [`Tab: ${TAB_LABEL[S.tab]}`], buying = S.tab === "purchases", q = (buying ? S.q.pu : S.q.tx).trim();
+    if (X) view.push(`Fund: ${S.fund === "all" ? "all funds" : `${fundLabels[S.fund]} (${S.fund})`}`, `Period: ${periodText()}`);
+    if (S.tab === "transactions" || buying) view.push(q ? `Search: ${q} (words must all match unless joined by OR; NOT or - leaves a word out)` : "Search: none");
+    if (S.tab === "transactions") {
+      const cf = Object.entries(S.gr.colf).filter(c => c[1]).map(([c, t]) => `${c} "${t}"`);
+      if (cf.length) view.push("Column filters: " + cf.join(", "));
+      if (S.gr.focus) view.push("Showing: " + S.gr.focus.text);
+      view.push(`Result: ${S.gr.rows.length.toLocaleString()} ledger lines adding up to ${usd2(S.gr.rows.reduce((a, l) => a + l.amount, 0))} as posted (costs positive, income negative)`);
+    } else if (buying && pvx) {
+      const t = pvx.totals();
+      view.push(`Result: ${t.lines.toLocaleString()} purchase-order lines, ${usd2(t.total)} in total (goods ${usd2(t.goods)}, sales tax ${usd2(t.tax)}, freight ${usd2(t.freight)}), dated by purchase order`);
+      if (X && S.from <= X.data_min) view.push("Order lines older than the first ledger date are included, so don't apply the start date to purchases.csv");
+    } else if (S.tab === "statement" && lastStatement) view.push(`Result: money in ${usd2(lastStatement.in)}, money out ${usd2(lastStatement.out)}, net ${usd2(lastStatement.net)}`);
+    else if (S.tab === "analyze") view.push(`Table: ${S.pv.dim} by ${S.pv.split}, measure ${S.pv.measure}`);
+    return E.agentPrompt({ core: M.core_name, built: M.generated, staff, folder: dataFolder(), page: staff ? "dashboard_STAFF.html" : "dashboard.html",
+      files: (M.agent || {}).files, view, question: $("x-agent-q").value });
+  }
+  $("x-agent-save").addEventListener("click", () => {
+    const name = `${slug(M.short_name)}-agent-prompt-${M.generated}${staff ? "-staff" : ""}.md`;
+    downloadFile(name, agentText(), "text/markdown;charset=utf-8", false);
+    $("x-agent-msg").textContent = `Saved ${name} to your downloads. Tell your agent: "Read ${name} in my Downloads folder and answer my question."`;
+  });
+  $("x-agent-copy").addEventListener("click", async () => {
+    let ok = true;
+    try { await navigator.clipboard.writeText(agentText()); } catch (e) { ok = false; }
+    $("x-agent-msg").textContent = ok ? "Copied. Paste it into your agent." : "This browser did not allow copying. Use Save prompt file instead.";
   });
   $("x-print").addEventListener("click", () => { document.body.classList.add("print-x"); window.print(); });
   window.addEventListener("afterprint", () => document.body.classList.remove("print-x"));

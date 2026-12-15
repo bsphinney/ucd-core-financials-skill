@@ -144,8 +144,12 @@ browser from those lines; the only figures computed in Python are the opening ba
   matches the search, in every view.
   - *Period* is the purchase order's creation date, and the fund selector uses the charge fund. "All time" has no
     lower limit, so it also includes order lines dated before the first ledger date.
-  - *Search* uses the same rules as the transactions grid (all words must match, "exact phrase", -word to leave
-    out) over item, catalog number, supplier, PO number, purchase category and account.
+  - *Search* uses the same rules as the transactions grid (all words must match; AND, OR, NOT in any
+    case, brackets, "exact phrase", and -word for NOT word; AND binds tighter than OR) over item, catalog number, supplier, PO number, purchase category and account.
+  - *Bar chart*: the line totals (tax and freight included) of every matching order line, by purchase order month,
+    fiscal quarter or fiscal year. Empty steps are drawn as zero, and the chart stops at the newest order in the
+    report, because nothing is known after it. The Transactions tab has the same chart of its matching lines, with
+    money out and money in as separate bars by ledger date.
   - *Every order line* lists date, supplier, item, catalog number (only if some line has one), quantity, unit,
     unit price, sales tax, line total, PO number and status.
   - *By item* is the price-history table computed for the chosen period: items are grouped by catalog number, else

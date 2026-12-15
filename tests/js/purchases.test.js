@@ -178,3 +178,50 @@ test("5,000 order lines: all three views and a search run in well under a second
   console.log(`# 5,000 order lines, five views: ${ms.toFixed(0)} ms`);
   assert.ok(ms < 1000, ms + " ms");
 });
+
+const hit = (q, text) => E.matchQuery(E.parseQuery(q), text.toLowerCase());
+
+test("search combines words with AND, OR, NOT and brackets", () => {
+  const n = q => E.searchPurchases(lines(), q).length;
+  assert.equal(n("microtubes OR trypsin"), 6);
+  assert.equal(n("microtubes or trypsin"), 6);                       // any case
+  assert.equal(n("microtubes AND trypsin"), 0);
+  assert.equal(n("acme NOT microtubes"), 1);
+  assert.equal(n("acme NOT microtubes"), n("acme -microtubes"));
+  assert.equal(n("(microtubes OR trypsin) po3"), 2);
+  assert.equal(n("po1 OR trypsin po4"), 2);                          // AND binds tighter than OR
+  assert.equal(n("-(microtubes OR trypsin)"), 1);
+  assert.equal(n('"sequencing grade" OR po1'), 4);
+  assert.ok(hit("NOT NOT tips", "tips") && !hit("NOT NOT tips", "tubes"));
+});
+
+test("a half-typed search never fails and never hides everything", () => {
+  for (const q of ["", "OR", "AND", "NOT", "(", ")(", "()", "tubes OR", "OR tubes", "tubes AND", "tubes NOT", "(tubes", "tubes AND OR tubes", "NOT (", "((tubes))"]) {
+    if (q === ")(") { E.parseQuery(q); continue; }
+    assert.ok(hit(q, "micro tubes"), q);
+  }
+  assert.ok(hit('"or"', "this or that") && !hit('"or"', "tips"));     // quotes make an operator an ordinary word
+  assert.ok(hit("rpt(10)", "tips rpt(10)") && hit("(rpt(10) OR x)", "tips rpt(10)"));
+});
+
+test("bars cover the whole range, keep empty months, and add up to the total", () => {
+  const l = lines(), v = { total: x => x.total }, sum = b => b.reduce((a, x) => a + x.total, 0);
+  const m = E.timeBars(l, { step: "month", from: "2024-01-05", to: "2025-01-15", values: v });
+  assert.equal(m[0].key, "2023-10"); assert.equal(m.length, 16);       // widened to the older order
+  assert.equal(m.find(b => b.key === "2023-12").total, 0);
+  for (const step of ["month", "quarter", "fy"]) near(sum(E.timeBars(l, { step, values: v })), E.purchaseTotals(l).total, step);
+  assert.deepEqual(E.timeBars(l, { step: "fy", values: v }).map(b => [b.label, b.count]), [["FY2024", 5], ["FY2025", 2]]);
+  assert.equal(E.timeBars(l, { step: "quarter", values: v })[0].label, "Q2 FY2024");
+  assert.deepEqual(E.timeBars([], { step: "month", values: v }), []);
+});
+
+test("the agent prompt names the folder, every file, the view and the question", () => {
+  const o = { core: "Example Core", built: "2026-12-01", folder: "/data/core/out/", question: "Why did tips cost more?", view: ["Tab: Purchases", "Search: tips"],
+    files: [{ path: "internal/data/purchases.csv", what: "What was bought" }, { path: "checks.md", what: "Checks" }] };
+  const t = E.agentPrompt(o);
+  for (const x of ["/data/core/out/AGENTS.md", "/data/core/out/internal/data/purchases.csv", "What was bought", "- Search: tips", "Why did tips cost more?", "internal"]) assert.ok(t.includes(x), x);
+  assert.ok(E.agentPrompt({ ...o, folder: "C:\\core\\out", question: "" }).includes("C:\\core\\out\\AGENTS.md"));
+  const staff = E.agentPrompt({ ...o, staff: true, page: "dashboard_STAFF.html" });
+  assert.ok(staff.includes("/data/core/out/dashboard_STAFF.html") && !staff.includes("purchases.csv") && !staff.includes("AGENTS.md"));
+  assert.ok(staff.includes("Don't open"));
+});

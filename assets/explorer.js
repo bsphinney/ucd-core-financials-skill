@@ -434,27 +434,102 @@ function statement(lines, opts) {
 }
 
 /* ---------- search and column filters for the transactions grid ---------- */
-/** "all words" "an exact phrase" -excluded -"excluded phrase". Case is ignored; every included term must appear. */
-function parseQuery(text) {
-  const include = [], exclude = [];
-  const re = /(-?)"([^"]*)"?|(\S+)/g;
-  let m;
-  while ((m = re.exec(String(text || "")))) {
-    let term, neg;
-    if (m[3] !== undefined) {
-      neg = m[3][0] === "-" && m[3].length > 1;
-      term = neg ? m[3].slice(1) : m[3];
-    } else { neg = m[1] === "-"; term = m[2]; }
-    term = term.trim().toLowerCase();
-    if (!term || term === "-") continue;
-    (neg ? exclude : include).push(term);
+/**
+ * The search box. Words side by side must all match, "an exact phrase" stays together, and AND, OR, NOT (any case) and
+ * ( ) combine them; -word is the same as NOT word. AND binds tighter than OR. To look for the word "or" itself, quote it.
+ * Half-typed searches never fail: a dangling operator or an unclosed bracket or quote is ignored.
+ */
+function queryTokens(text) {
+  const s = String(text || ""), out = [];
+  let i = 0, depth = 0;
+  while (i < s.length) {
+    if (/\s/.test(s[i])) { i++; continue; }
+    if (s[i] === "-" && (s[i + 1] === '"' || s[i + 1] === "(")) { out.push({ op: "not" }); i++; continue; }
+    if (s[i] === '"') {
+      let end = s.indexOf('"', i + 1);
+      if (end < 0) end = s.length;
+      const term = s.slice(i + 1, end).trim().toLowerCase();
+      if (term) out.push({ term });
+      i = end + 1; continue;
+    }
+    if (s[i] === "(") { out.push({ op: "(" }); depth++; i++; continue; }
+    if (s[i] === ")" && depth) { out.push({ op: ")" }); depth--; i++; continue; }
+    let word = /^\S+/.exec(s.slice(i))[0], closes = 0;
+    i += word.length;
+    /* a bracket at the end of a word closes an open group, unless the word has its own: rpt(10) */
+    while (depth && word.endsWith(")") && word.split(")").length > word.split("(").length) { word = word.slice(0, -1); closes++; depth--; }
+    word = word.toLowerCase();
+    if (word === "and" || word === "or" || word === "not") out.push({ op: word });
+    else if (word[0] === "-" && word.length > 1) out.push({ op: "not" }, { term: word.slice(1) });
+    else if (word && word !== "-") out.push({ term: word });
+    while (closes--) out.push({ op: ")" });
   }
-  return { include, exclude };
+  return out;
+}
+/** {include, exclude: the words searched for and left out, tree: null when there is nothing to search for}. */
+function parseQuery(text) {
+  const toks = queryTokens(text), include = [], exclude = [];
+  let k = 0;
+  const isOp = op => k < toks.length && toks[k].op === op;
+  const join = (kind, list) => { const l = list.filter(Boolean); return l.length > 1 ? { [kind]: l } : l[0] || null; };
+  function any(neg) {
+    const parts = [all(neg)];
+    while (isOp("or")) { k++; parts.push(all(neg)); }
+    return join("or", parts);
+  }
+  function all(neg) {
+    const parts = [];
+    while (k < toks.length && !isOp("or") && !isOp(")")) { if (isOp("and")) k++; else parts.push(one(neg)); }
+    return join("and", parts);
+  }
+  function one(neg) {
+    if (isOp("not")) {
+      k++;
+      while (isOp("and")) k++;
+      if (k >= toks.length || isOp("or") || isOp(")")) return null;
+      const n = one(!neg);
+      return n && { not: n };
+    }
+    if (isOp("(")) { k++; const n = any(neg); if (isOp(")")) k++; return n; }
+    const term = toks[k++].term;
+    (neg ? exclude : include).push(term);
+    return { term };
+  }
+  return { tree: any(false), include, exclude };
 }
 function matchQuery(q, haystack) {
-  for (const t of q.include) if (haystack.indexOf(t) < 0) return false;
-  for (const t of q.exclude) if (haystack.indexOf(t) >= 0) return false;
-  return true;
+  const test = n => (n.term !== undefined ? haystack.indexOf(n.term) >= 0 : n.not ? !test(n.not) : n.and ? n.and.every(test) : n.or.some(test));
+  return !q.tree || test(q.tree);
+}
+
+/* ---------- the bar chart of a search ---------- */
+const BAR_STEPS = [{ id: "month", label: "Month" }, { id: "quarter", label: "Fiscal quarter" }, { id: "fy", label: "Fiscal year" }];
+function stepOf(date, step) {
+  if (step === "fy") return { key: String(fiscalYear(date)), label: "FY" + fiscalYear(date) };
+  if (step === "quarter") { const q = fiscalQuarter(date); return { key: `${q.fy}-Q${q.q}`, label: `Q${q.q} FY${q.fy}` }; }
+  return { key: date.slice(0, 7), label: monthLabel(date.slice(0, 7)) };
+}
+/**
+ * Sum lines into equal steps of time, with every empty step in between kept as 0 so gaps in spending show.
+ * lines: anything with a date. o: {step, from, to: the dates to cover, values: {name: line => number}}.
+ * The range is widened to hold every line. Returns [{key, label, count, <name>: sum}], in date order.
+ */
+function timeBars(lines, o) {
+  let from = parseISO(o.from) ? o.from : "", to = parseISO(o.to) ? o.to : "";
+  const dated = lines.filter(l => parseISO(l.date));
+  for (const l of dated) { if (!from || l.date < from) from = l.date; if (!to || l.date > to) to = l.date; }
+  if (!from || !to || from > to) return [];
+  const names = Object.keys(o.values), map = new Map();
+  for (const m of monthsBetween(from, to)) {
+    const s = stepOf(m + "-01", o.step);
+    if (!map.has(s.key)) map.set(s.key, { ...s, count: 0, ...Object.fromEntries(names.map(n => [n, 0])) });
+  }
+  for (const l of dated) {
+    const b = map.get(stepOf(l.date, o.step).key);
+    b.count++;
+    for (const n of names) b[n] += o.values[n](l);
+  }
+  return [...map.values()];
 }
 
 const GRID_COLUMNS = [
@@ -500,11 +575,10 @@ function columnMatcher(colId, text) {
 function gridLines(lines, o) {
   const q = parseQuery(o.query), ctx = o.ctx || {}, cols = o.cols || GRID_COLUMNS.map(c => c.id);
   const filters = Object.entries(o.colFilters || {}).map(([c, t]) => [c, columnMatcher(c, t)]).filter(f => f[1]);
-  const useQ = q.include.length || q.exclude.length;
   const out = lines.filter(l => {
     if (l.agg) return false;
     for (const [c, fn] of filters) if (!fn(cellText(l, c, ctx))) return false;
-    return !useQ || matchQuery(q, haystack(l, cols, ctx));
+    return !q.tree || matchQuery(q, haystack(l, cols, ctx));
   });
   const s = o.sort || { col: "date", dir: -1 };
   const val = l => (s.col === "amount" ? l.amount : cellText(l, s.col, ctx));
@@ -602,7 +676,7 @@ function purchaseTotals(lines) {
 const PURCHASE_SEARCH_FIELDS = ["item", "catalog", "supplier", "po", "category", "account"];
 function searchPurchases(lines, text) {
   const q = parseQuery(text);
-  if (!q.include.length && !q.exclude.length) return lines;
+  if (!q.tree) return lines;
   return lines.filter(l => matchQuery(q, PURCHASE_SEARCH_FIELDS.map(f => l[f]).join("\u0001").toLowerCase()));
 }
 const PURCHASE_VIEWS = [
@@ -677,7 +751,7 @@ function sortPurchaseRows(rows, sort, view) {
 const defaultPurchaseSort = view => ({ lines: { col: "date", dir: -1 }, items: { col: "times", dir: -1 }, suppliers: { col: "total", dir: -1 } }[view]);
 /**
  * What the Purchases explorer shows. lines: the lines already limited by period and fund. opts: {view, query, sort, flags}.
- * Returns {columns, rows (each {v, members?, n}), totals, matched}. The totals cover every matching order line, whatever the view.
+ * Returns {columns, rows (each {v, members?, n}), totals, matched, found (the matching order lines)}. The totals cover every matching order line, whatever the view.
  */
 function purchaseView(lines, opts) {
   const view = opts.view || "lines", found = searchPurchases(lines, opts.query);
@@ -691,7 +765,7 @@ function purchaseView(lines, opts) {
   rows.forEach((r, n) => { r.n = n; });
   const sort = opts.sort && columns.some(c => c.id === opts.sort.col) ? opts.sort : defaultPurchaseSort(view);
   rows = sortPurchaseRows(rows, sort, view);
-  return { view, columns, rows, sort, totals: purchaseTotals(found), matched: found.length };
+  return { view, columns, rows, sort, totals: purchaseTotals(found), matched: found.length, found };
 }
 /** CSV rows for the view as shown (every row, not only the ones paged in). */
 function purchaseRows(res) {
@@ -702,6 +776,33 @@ function purchaseRows(res) {
     return c.kind === "change" && v != null ? Math.round(v * 10) / 10 : v;
   }));
   return out;
+}
+
+/* ---------- Export to an agent: a prompt that says where the data is and what the person is looking at ---------- */
+/** o: {core, built, staff, folder ("" when unknown), page, files: [{path, what}], view: [text], question}. Returns Markdown.
+ *  The staff edition points only at its own page: the tables beside the full dashboard hold what that edition leaves out. */
+function agentPrompt(o) {
+  const win = /^[A-Za-z]:\\|^\\\\/.test(o.folder || ""), sep = win ? "\\" : "/", base = (o.folder || "").replace(/[\\/]+$/, "");
+  const at = f => "`" + (base ? base + sep : "") + (win ? f.replace(/\//g, "\\") : f) + "`";
+  const out = [`# ${o.core}: help me answer a question from our financial data`, "",
+    `You are helping the staff of ${o.core} understand its finances. The data was built ${o.built} from the core's campus reports.`, "",
+    "## My question", "", (o.question || "").trim() || "(No question yet. Read the guide below, then ask me what I want to know.)", "", "## Where the data is", ""];
+  if (!base) out.push(`The files are in the folder that holds \`${o.page}\`. Ask me for that folder if you don't know it.`, "");
+  if (o.staff) {
+    out.push(`Use one file: ${at(o.page)}. Its data is the JSON after \`const DATA = \` in the page: \`explorer\` is the ledger (\`rows\` follow \`cols\`; text columns are positions in \`dict\`), \`purchase_x\` is the purchase-order lines in the same form, and \`fin\` and \`use\` are the yearly figures.`, "",
+      "This is the staff edition: salary detail is left out on purpose. Don't open the `internal` folder or the full dashboard, and don't try to work out anyone's pay.");
+  } else {
+    out.push(`1. Read ${at("AGENTS.md")} first. It explains every table, the signs and the fiscal years, and its rules apply to your answer.`,
+      "2. Then use these files:", "", "| What it answers | File |", "|---|---|", ...(o.files || []).map(f => `| ${f.what} | ${at(f.path)} |`));
+  }
+  out.push("", "If you can't open files on this computer, tell me which ones to attach. Don't guess at the numbers.", "", "## What I was looking at", "",
+    ...(o.view || []).map(v => "- " + v), "", "Use this as context. My question may need a wider period or other funds; say which you used.", "", "## Rules", "",
+    "- Compute from the files, and tell me the file, filter and dates behind each number.",
+    "- A fiscal year runs July to June and is named for the year it ends. Don't compare a partial year with a full one.",
+    "- If the data can't answer, say so.",
+    "- Only read these files; don't change them.",
+    "- This is internal data with dollar amounts and lab names. Don't send it to other services or put it in anything shared.", "");
+  return out.join("\n");
 }
 
 /* ---------- the Explore panel: fund cards, sparklines, recurring and largest charges, selection, bookmarks ---------- */
@@ -810,10 +911,10 @@ return {
   pad, parseISO, addMonths, monthStart, monthEnd, isMonthEnd, fiscalYear, fyStart, fyEnd, fiscalQuarter, monthLabel,
   shiftYear, yearEarlier, isPartialFy, fyLabel, fiscalYearsIn, partialWarning, presetPeriods,
   decode, hash53, assignKeys, lineContent, selectLines, MEASURES, lineValue, DIMENSIONS, SPLITS, TIME_DIMS, NO_VENDOR,
-  dimInfo, compareValues, pivot, sortPivot, balances, statement, parseQuery, matchQuery, GRID_COLUMNS, cellText,
+  dimInfo, compareValues, pivot, sortPivot, balances, statement, parseQuery, matchQuery, BAR_STEPS, timeBars, GRID_COLUMNS, cellText,
   haystack, columnMatcher, gridLines, csvCell, toCsv, pivotRows, makeNotesFile, readNotesFile, mergeStores,
   decodePurchases, selectPurchases, purchaseTotals, searchPurchases, purchaseView, purchaseRows, groupItems, groupSuppliers,
-  PURCHASE_VIEWS, PURCHASE_COLUMNS,
+  PURCHASE_VIEWS, PURCHASE_COLUMNS, agentPrompt,
   monthsBetween, fundNets, rowSeries, recurringCharges, largestCharges, selectionTotals, selectionLines, encodeHash, decodeHash,
 };
 })();

@@ -51,8 +51,11 @@ def _redact_fin(fin: dict, cfg) -> dict:
     return fin
 
 
-def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool, gl=None, po=None) -> dict:
-    """Everything the page shows. Pass `gl` (the classified ledger) to add the explorer's line data."""
+def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool, gl=None, po=None, agent=None) -> dict:
+    """Everything the page shows. Pass `gl` (the classified ledger) to add the explorer's line data.
+
+    agent: {folder, files} from agent_file.agent_pointers, for the Export to Agent button. Never put in the staff
+    edition, whose readers must not be pointed at the internal tables."""
     aggie = copy.deepcopy(aggie or {})
     use = copy.deepcopy(use) if use else None
     if staff and fin:
@@ -89,7 +92,8 @@ def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool, gl=Non
                  "staff": staff, "version": __version__, "brand": cfg.brand,
                  "assessment_note": cfg.assessment_note,
                  "funds": {k: v.get("label", k) for k, v in cfg.funds.items()},
-                 "rate": cfg.coa.get("assessment_rate")},
+                 "rate": cfg.coa.get("assessment_rate"),
+                 **({"agent": agent} if agent and not staff else {})},
         "checks": [{"name": c.name, "passed": c.passed, "detail": c.detail, "kind": c.kind} for c in checks],
         "fin": fin,
         "use": use,

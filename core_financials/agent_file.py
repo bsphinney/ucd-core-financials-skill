@@ -7,6 +7,7 @@ dashboard was computed from, one row per ledger line and per order line, ready f
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -301,3 +302,10 @@ def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list,
                         orders=orders_md + subs_md)
     (out / "AGENTS.md").write_text(text, encoding="utf-8")
     return paths + [out / "AGENTS.md"]
+
+
+def agent_pointers(out) -> dict:
+    """{folder, files: [{path, what}]} for the dashboard's Export to Agent button, read from the AGENTS.md just written."""
+    text = (Path(out) / "AGENTS.md").read_text(encoding="utf-8")
+    files = [{"path": p, "what": w} for w, p in re.findall(r"^\| ([^|]+?) \| `([^`|]+)` \|$", text, flags=re.M)]
+    return {"folder": str(Path(out).resolve()), "files": files}

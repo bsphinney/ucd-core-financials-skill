@@ -115,12 +115,13 @@ def run_build(folder, out=None) -> dict:
         skipped.append({"section": "staff edition (dashboard_STAFF.html)",
                         "reason": f"{cfg.paid_staff} paid staff: its yearly personnel totals would reveal "
                                   "individual pay"})
-    for staff, name in editions:
-        outputs.append(write_dashboard(build_dashboard_data(fin, use, ag, checks, cfg, staff, gl=gl, po=po), cfg, out / name))
-    from .agent_file import write_agent_files
+    from .agent_file import agent_pointers, write_agent_files
     outputs += write_agent_files(out, cfg, gl, orders, aff, fin,
                                  build_dashboard_data(fin, use, ag, checks, cfg, False), skipped, subs=subs, per=per,
                                  purchases=aggie.purchase_lines(po) if po is not None and len(po) else None)
+    pointers = agent_pointers(out)
+    for staff, name in editions:
+        outputs.append(write_dashboard(build_dashboard_data(fin, use, ag, checks, cfg, staff, gl=gl, po=po, agent=pointers), cfg, out / name))
     figs = render_figures(fin, use, cfg, out, aggie=ag)
     outputs += [p for paths in figs.values() for p in paths]
     if use:

@@ -77,10 +77,18 @@ window.addEventListener("load", () => setTimeout(async () => {
     click($("[data-tab=statement]")); await sleep(150);
     input($("#x-q"), "lab supplies"); await sleep(450);
     r.search = { tab: sel(), count: $("#gr-count").textContent.slice(0, 70) };
+    const bars = id => { const c = $(id + " canvas"), ch = c && Chart.getChart(c); return ch ? { title: $(id + " .rb-title").textContent, n: ch.data.labels.length, sets: ch.data.datasets.map(d => d.label), sum: ch.data.datasets.reduce((a, d) => a + d.data.reduce((x, y) => x + y, 0), 0) } : null; };
+    r.txBars = bars("#gr-bars");
+    let saved = null; const make = URL.createObjectURL; URL.createObjectURL = b => { saved = b; return make.call(URL, b); };
+    $("#x-agent-q").value = "What changed?"; click($("#x-agent-save")); await sleep(50);
+    r.agent = { text: saved ? await saved.text() : "", msg: $("#x-agent-msg").textContent }; URL.createObjectURL = make;
     input($("#x-q"), ""); await sleep(300);
     if ($("[data-tab=purchases]")) {
       click($("[data-tab=purchases]")); await sleep(250);
       const n0 = $("#px-count").textContent.slice(0, 50);
+      const strip = () => $$("#px-strip .kpi .v").pop().textContent, month = bars("#px-bars"), total = strip();
+      change($("#px-bars .rb-step"), "fy"); await sleep(100);
+      r.pxBars = { month, fy: bars("#px-bars"), total };
       input($("#x-q"), "acetonitrile"); await sleep(450);
       r.purchases = { n0, n1: $("#px-count").textContent.slice(0, 50), strip: $$("#px-strip .kpi").length };
       input($("#x-q"), "");

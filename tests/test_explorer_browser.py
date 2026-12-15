@@ -138,3 +138,30 @@ def test_global_search_follows_the_tab(runs):
     r = runs["full"]
     assert r["search"]["tab"] == "Transactions" and r["search"]["count"].startswith("60 matching lines")
     assert r["purchases"]["n0"].startswith("24 order lines") and r["purchases"]["n1"].startswith("0 order lines")
+
+
+@needs_chrome
+@pytest.mark.parametrize("name", ["full", "staff"])
+def test_search_results_are_drawn_as_bars_that_add_up(runs, name):
+    r = runs[name]
+    assert r["txBars"]["title"].startswith("Matching lines by month") and r["txBars"]["sets"][0] == "Money out" and r["txBars"]["n"] >= 12
+    px = r["pxBars"]
+    assert px["month"]["n"] > px["fy"]["n"] >= 1 and abs(px["month"]["sum"] - px["fy"]["sum"]) < 0.01
+    assert px["total"] == f"${px['month']['sum']:,.0f}"                     # the bars add up to the Total above them
+
+
+@needs_chrome
+def test_export_to_agent_points_at_the_data_and_the_staff_edition_only_at_itself(runs):
+    full, staff = runs["full"]["agent"]["text"], runs["staff"]["agent"]["text"]
+    assert "What changed?" in full and "lab supplies" in full and "AGENTS.md" in full and "internal/data/ledger.csv" in full
+    assert "dashboard_STAFF.html" in staff and "AGENTS.md" not in staff and "internal/data" not in staff
+    assert "Saved" in runs["full"]["agent"]["msg"]
+
+
+def test_the_folder_path_is_never_in_the_staff_edition(tmp_path):
+    folder = tmp_path / "agentcore"
+    shutil.copytree(Path(__file__).resolve().parents[1] / "sample_data" / "example_core", folder)
+    run_build(folder)
+    full, staff = ((folder / "out" / n).read_text(encoding="utf-8") for n in ("dashboard.html", "dashboard_STAFF.html"))
+    assert '"agent":{"folder":' in full and "agentcore" in full
+    assert '"agent":{' not in staff and "agentcore" not in staff
