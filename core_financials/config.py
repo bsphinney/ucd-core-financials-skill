@@ -33,6 +33,7 @@ class Config:
     paid_staff: int | None = None
     fixed_costs: dict | None = None  # {"groups": [...], "accounts": [...]}; None = personnel groups
     submissions: dict = field(default_factory=lambda: {"other_services": [], "cost_share": None})
+    purchase_categories: list = field(default_factory=list)  # [{"name": ..., "match": search text}], first match wins
 
 
 def load_coa(overrides: dict | None = None) -> dict:
@@ -76,6 +77,24 @@ def _submissions(raw):
             "cost_share": min(max(float(share), 0.0), 1.0) if share is not None else None}
 
 
+def _purchase_categories(raw) -> list:
+    """Rules as [{name, match}]. A rule with no name or nothing to search for is a typing mistake: say which one."""
+    from .query import parse
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValueError("purchase_categories in core-config.yaml must be a list of {name, match} rules; see reference/config.md.")
+    out = []
+    for n, r in enumerate(raw, 1):
+        name = str(r.get("name") or "").strip() if isinstance(r, dict) else ""
+        match = str(r.get("match") or "").strip() if isinstance(r, dict) else ""
+        if not name or parse(match) is None:
+            raise ValueError(f"purchase_categories rule {n} in core-config.yaml needs a name and a match, "
+                             'for example {name: "Columns", match: "column NOT holder"}.')
+        out.append({"name": name, "match": match})
+    return out
+
+
 def load_config(path) -> Config:
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     funds = {}
@@ -103,6 +122,7 @@ def load_config(path) -> Config:
         paid_staff=int(raw["paid_staff"]) if raw.get("paid_staff") is not None else None,
         fixed_costs=_fixed(raw.get("fixed_costs")),
         submissions=_submissions(raw.get("submissions")),
+        purchase_categories=_purchase_categories(raw.get("purchase_categories")),
         publications=_pub_settings(raw.get("publications"), name),
     )
 
@@ -137,6 +157,12 @@ fixed_costs: null
 # samples never come through CoreOmics (text found in the service name). cost_share: the share of
 # expenses that belongs to submitted-sample work (0 to 1); null = its share of PPMS revenue.
 submissions: {{other_services: [], cost_share: null}}
+
+# Your own purchase categories, for the Purchases tab (needs the PO spend report). Each rule is a name and a
+# search, written as in the dashboard's search box. The first rule that matches an order line wins; freight is
+# sorted for you; the rest shows as Uncategorized. [] = use the campus purchase categories.
+# Example: - {{name: "Columns", match: "column NOT holder"}}
+purchase_categories: []
 
 assessment_note: null
 

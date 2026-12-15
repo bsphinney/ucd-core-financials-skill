@@ -433,6 +433,15 @@ rcci_window: {start: "2023-07-01", end: "2026-03-31"}
 assessment_note: null
 coa_overrides: {}
 
+# The core's own purchase categories: a name and a search. The first rule that matches an order line wins.
+purchase_categories:
+  - {name: "Enzymes", match: "trypsin OR chymotrypsin"}
+  - {name: "Solvents", match: 'acetonitrile OR methanol OR "formic acid"'}
+  - {name: "Plastics", match: "tips OR tubes OR vials"}
+  - {name: "Service and repairs", match: "repairs OR 530102 OR 532302"}
+  - {name: "Equipment", match: "equipment NOT repairs"}
+  - {name: "Chemicals", match: "522401"}
+
 publications:
   core_names: ["Example Core", "Example Core Facility"]
   technique_terms: ["example technique A", "example technique B"]

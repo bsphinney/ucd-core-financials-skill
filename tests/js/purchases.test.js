@@ -225,3 +225,17 @@ test("the agent prompt names the folder, every file, the view and the question",
   assert.ok(staff.includes("/data/core/out/dashboard_STAFF.html") && !staff.includes("purchases.csv") && !staff.includes("AGENTS.md"));
   assert.ok(staff.includes("Don't open"));
 });
+
+test("the category view adds up, shares sum to 1, and small categories are drawn together", () => {
+  const l = E.decodePurchases(makePurchases(["A", "B", "C", "D"].flatMap((g, i) => [
+    L({ date: "2025-01-0" + (i + 1), po: "P" + i, supplier: "Acme", item: "Thing " + g, qty: 1, unit: 10, tax: 1, total: 100 - i * 20, group: g })])));
+  const v = E.purchaseView(l, { view: "groups" });
+  assert.deepEqual(v.rows.map(r => r.v.group), ["A", "B", "C", "D"]);
+  near(v.rows.reduce((a, r) => a + r.v.total, 0), v.totals.total); near(v.rows.reduce((a, r) => a + r.v.share, 0), 1);
+  const t = E.topCategories(l, 3);
+  assert.deepEqual(t.names, ["A", "B", "All other categories"]); assert.equal(t.of(l[3]), "All other categories");
+  assert.equal(E.topCategories(l, 4).names.length, 4);
+  assert.equal(E.purchaseRows(v)[1][6], 35.7);
+  assert.equal(E.searchPurchases(l, "thing d").length, 1);
+  assert.ok(E.purchaseView(l, {}).columns.some(c => c.id === "group") && !E.purchaseView(lines(), {}).columns.some(c => c.id === "group"));
+});

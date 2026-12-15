@@ -121,6 +121,8 @@ Everything goes to `<folder>/out/`:
 
 The dashboard opens with a grouped menu, then an **Explore your data** panel under the checks box: fund cards, a period bar and tabs (Statement, Transactions, Analyze, Purchases with the PO spend report, Assessment by month), all computed in the page from embedded ledger lines with no file loading. The staff edition carries personnel only as yearly totals and no line text. Figure catalog: [figures](reference/figures.md).
 
+The Purchases and Transactions tabs take AND, OR, NOT and brackets and draw a bar chart of whatever matches. Purchases also groups by category and lists orders worth a second look ("Check these": questions, never errors). "Export → Agent" saves a prompt that points an agent at `out/AGENTS.md` and the data tables. **If the director wants their own purchase categories**, write `purchase_categories` rules in `core-config.yaml` ([config](reference/config.md)): list the distinct items in `purchases.csv`, draft rules from the largest spending down, rebuild, show them what is in each category and what is left Uncategorized, and correct the ones that caught the wrong item.
+
 ### 6. Report back
 
 Tell the user, in this order:

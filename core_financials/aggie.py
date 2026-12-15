@@ -158,11 +158,13 @@ def price_history(po) -> list:
     return sorted(out, key=lambda r: (-r["times_ordered"], r["item"].lower()))
 
 
-def purchase_lines(po) -> pd.DataFrame:
+def purchase_lines(po, cfg) -> pd.DataFrame:
     """Every counted order line as a flat table for the agent files (no requester names)."""
+    from .purchase_review import categorize
     p = _live(po)
+    p = p.assign(core_category=categorize(p, cfg))
     p = p.assign(freight=_is_freight(p), created=p["created"].dt.strftime("%Y-%m-%d"))
-    cols = ["fy", "created", "po", "status", "supplier", "item", "catalog", "category", "qty", "uom", "unit_price",
+    cols = ["fy", "created", "po", "status", "supplier", "item", "catalog", "core_category", "category", "qty", "uom", "unit_price",
             "tax", "line_total", "freight", "fund", "account"]
     return p[cols].sort_values(["created", "po", "item"], kind="stable").reset_index(drop=True)
 

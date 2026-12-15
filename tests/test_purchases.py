@@ -148,7 +148,7 @@ def test_price_history_counts_a_split_line_once(tmp_path, cfg):
 def test_purchase_lines_table_has_no_requester(tmp_path, cfg):
     po = load(tmp_path, cfg, [line("1", "01-10-2024", "Widget", 10.0), line("2", "01-10-2024", "Gone", 1.0,
                                                                           status="CANCELED")])
-    t = A.purchase_lines(po)
+    t = A.purchase_lines(po, cfg)
     assert list(t["item"]) == ["Widget"] and "requester" not in t.columns
     assert t.loc[0, "created"] == "2024-01-10" and bool(t.loc[0, "freight"]) is False
 

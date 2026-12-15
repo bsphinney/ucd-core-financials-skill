@@ -5,7 +5,9 @@ keep their books in **Aggie Enterprise**. You don't need to know any code: you p
 sentence into Claude, and Claude does the work. It gets the reports it needs, then turns
 them into:
 
-- an interactive **financial dashboard** (and a staff edition without personnel detail);
+- an interactive **financial dashboard** (and a staff edition without personnel detail): search every
+  transaction and purchase, chart what you spent over time, sort purchases into your own categories,
+  see orders worth a second look, and hand your data to an AI agent;
 - **shareable figures** with no dollar amounts or names, ready for Cores Connect or campus
   meetings;
 - **RCCI usership tables** (Tables 1 and 2) as an Excel workbook;
@@ -154,11 +156,15 @@ Directly under the checks box is **Explore your data**. It works like a pivot ta
 
 Below it are tabs: **Statement**, **Transactions**, **Analyze**, **Purchases** (when you added the PO spend report) and **Assessment by month**. The search box at the top follows the tab you are on, and "Download CSV" and "Print or save as PDF" act on the tab you are looking at. The web address remembers the tab, fund, period and your Analyze choices, so you can bookmark a view.
 
+![The Purchases tab of Explore, by category, made from invented data](docs/images/explore_purchases.png)
+
 Some things to try:
 
 - **See where the money went.** On the Statement tab, look at the chart of money in and money out by month. Click a month, a bar or a category and you land on the Transactions tab with exactly those lines, and a "Showing: ..." tag you can clear with the cross.
 - **Group it your way.** On the Analyze tab choose what to group by and split by; the table redraws at once, with a trend line for each row. Click a row to see its lines, tick a few rows to add them up, or open "Category vs a year earlier" to see what changed (and what is new). Below the table are your recurring charges and the largest single charges. Tick "Percentages only" and every figure becomes a share, with no dollar amount anywhere.
 - **Search for a single supply and see every time you bought it.** On the Purchases tab type a product, catalog number, supplier, PO number, purchase category or account. Choose "Every order line" to see each purchase, "By item" to see what you paid over time (click an item to list every order of it), or "By supplier" to see what you spent with each company. The totals and the bar chart above the table change with your search, so you can see what you spent on it by month, fiscal quarter or fiscal year.
+- **Sort purchases your way.** Choose "By category" on the Purchases tab. Give Claude rules such as "anything with trypsin or pepsin is Enzymes" (they go in `purchase_categories` in your settings file) and the table and bars use your categories; what no rule matches stays visible as "Uncategorized".
+- **Check these.** A short list on the Purchases tab of orders worth a second look: software or contracts charged to lab supplies, possible duplicate orders, and purchase orders open for more than six months. They are questions, not errors; tick each one once you have checked it.
 - **Find one payment.** On the Transactions tab type several words (all must match). A bar chart shows the matching lines over time.
 - **Combine words.** On both tabs you can write `pepsin OR trypsin`, `tips NOT filter`, `(tips OR plates) acme`, or put an exact phrase in quotes. A minus sign before a word also leaves it out.
 - **Ask an AI agent.** "Export → Agent" next to "Download CSV" saves a prompt that says where your data files are and what you are looking at, plus your question. Give it to an agent that can open files on your computer. The staff edition's prompt points only to the staff edition.

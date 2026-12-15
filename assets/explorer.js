@@ -658,7 +658,7 @@ function decodePurchases(pack) {
     return { i: n, date: r[ix.date], po: at("po", r[ix.po]), supplier: at("supplier", r[ix.supplier]), item: at("item", r[ix.item]),
       catalog: at("catalog", r[ix.catalog]), category: at("category", r[ix.category]), account: at("account", r[ix.account]),
       fund: (pack.funds || [])[r[ix.fund]] || "", uom: at("uom", r[ix.uom]), status: at("status", r[ix.status]),
-      qty: r[ix.qty], unit: r[ix.unit_price], tax, taxc, total, net: total - taxc, freight: r[ix.freight] === 1, repeat: rep };
+      qty: r[ix.qty], unit: r[ix.unit_price], tax, taxc, total, net: total - taxc, freight: r[ix.freight] === 1, repeat: rep, group: at("group", r[ix.group]) };
   });
 }
 /** Lines by PO creation date. A period that starts on or before openBelow (the first ledger date) has no lower limit, so
@@ -673,29 +673,35 @@ function purchaseTotals(lines) {
   for (const l of lines) { total += l.total; tax += l.taxc; if (l.freight) freight += l.net; else goods += l.net; }
   return { lines: lines.length, goods, tax, taxPct: goods ? tax / goods : null, freight, total };
 }
-const PURCHASE_SEARCH_FIELDS = ["item", "catalog", "supplier", "po", "category", "account"];
+const PURCHASE_SEARCH_FIELDS = ["item", "catalog", "supplier", "po", "category", "account", "group"];
 function searchPurchases(lines, text) {
   const q = parseQuery(text);
   if (!q.tree) return lines;
   return lines.filter(l => matchQuery(q, PURCHASE_SEARCH_FIELDS.map(f => l[f]).join("\u0001").toLowerCase()));
 }
 const PURCHASE_VIEWS = [
-  { id: "lines", label: "Every order line" }, { id: "items", label: "By item" }, { id: "suppliers", label: "By supplier" },
+  { id: "lines", label: "Every order line" }, { id: "items", label: "By item" }, { id: "groups", label: "By category" }, { id: "suppliers", label: "By supplier" },
 ];
 const PURCHASE_COLUMNS = {
   lines: [
     { id: "date", label: "Date", dir: -1 }, { id: "supplier", label: "Supplier" }, { id: "item", label: "Item" },
-    { id: "catalog", label: "Catalog no.", optional: true }, { id: "qty", label: "Qty", num: true, kind: "qty", dir: -1 },
+    { id: "catalog", label: "Catalog no.", optional: "catalog" }, { id: "qty", label: "Qty", num: true, kind: "qty", dir: -1 },
     { id: "uom", label: "Unit" }, { id: "unit", label: "Unit price", num: true, kind: "price", dir: -1 },
     { id: "tax", label: "Sales tax", num: true, kind: "money", dir: -1 }, { id: "total", label: "Line total", num: true, kind: "money", dir: -1 },
-    { id: "po", label: "PO number" }, { id: "status", label: "Status" }],
+    { id: "group", label: "Category", optional: "group" }, { id: "po", label: "PO number" }, { id: "status", label: "Status" }],
   items: [
-    { id: "item", label: "Item" }, { id: "catalog", label: "Catalog no.", optional: true }, { id: "supplier", label: "Supplier" },
+    { id: "item", label: "Item" }, { id: "catalog", label: "Catalog no.", optional: "catalog" }, { id: "supplier", label: "Supplier" },
     { id: "uom", label: "Unit" }, { id: "times", label: "Times ordered", num: true, kind: "int", dir: -1 },
     { id: "qty", label: "Total qty", num: true, kind: "qty", dir: -1 }, { id: "first", label: "First price", num: true, kind: "price", dir: -1 },
     { id: "latest", label: "Latest price", num: true, kind: "price", dir: -1 }, { id: "change", label: "Change", num: true, kind: "change", dir: -1 },
     { id: "lowest", label: "Lowest", num: true, kind: "price", dir: -1 }, { id: "highest", label: "Highest", num: true, kind: "price", dir: -1 },
     { id: "last", label: "Last ordered", dir: -1 }, { id: "flag", label: "Check" }],
+  groups: [
+    { id: "group", label: "Category" }, { id: "lines", label: "Order lines", num: true, kind: "int", dir: -1 },
+    { id: "goods", label: "Goods", num: true, kind: "money", dir: -1 }, { id: "tax", label: "Sales tax", num: true, kind: "money", dir: -1 },
+    { id: "freight", label: "Freight and shipping", num: true, kind: "money", dir: -1 },
+    { id: "total", label: "Total", num: true, kind: "money", dir: -1 }, { id: "share", label: "Share of total", num: true, kind: "share", dir: -1 },
+    { id: "last", label: "Last order", dir: -1 }],
   suppliers: [
     { id: "supplier", label: "Supplier" }, { id: "lines", label: "Order lines", num: true, kind: "int", dir: -1 },
     { id: "pos", label: "Purchase orders", num: true, kind: "int", dir: -1 }, { id: "goods", label: "Goods", num: true, kind: "money", dir: -1 },
@@ -744,24 +750,41 @@ function groupSuppliers(lines) {
   return [...map.values()].map(g => ({ key: g.name.toLowerCase(), v: { supplier: g.name || "(no supplier named)", lines: g.lines, pos: g.pos.size,
     goods: g.goods, tax: g.tax, freight: g.freight, total: g.total, last: g.last } }));
 }
+/** One row per category (the core's own rules, else the campus purchase category), with its order lines, largest first. */
+function groupCategories(lines) {
+  const map = new Map(), all = purchaseTotals(lines).total;
+  for (const l of lines) { const g = map.get(l.group) || []; g.push(l); map.set(l.group, g); }
+  return [...map].map(([name, m]) => {
+    const t = purchaseTotals(m);
+    return { key: name, members: m.slice().sort((a, b) => b.total - a.total || a.i - b.i), v: { group: name, lines: t.lines, goods: t.goods, tax: t.tax,
+      freight: t.freight, total: t.total, share: all ? t.total / all : null, last: m.reduce((d, l) => (l.date > d ? l.date : d), "") } };
+  });
+}
+/** The categories to draw as stacked bars: the largest ones by name, and the rest together. Returns {names, of: line => name}. */
+function topCategories(lines, n) {
+  const rows = groupCategories(lines).sort((a, b) => b.v.total - a.v.total), names = rows.map(r => r.key);
+  if (names.length <= n) return { names, of: l => l.group };
+  const top = names.slice(0, n - 1), keep = new Set(top), rest = "All other categories";
+  return { names: [...top, rest], of: l => (keep.has(l.group) ? l.group : rest) };
+}
 function sortPurchaseRows(rows, sort, view) {
   const cols = PURCHASE_COLUMNS[view], c = cols.find(x => x.id === sort.col) || cols[0];
   return rows.slice().sort((a, b) => compareValues(a.v[c.id], b.v[c.id]) * sort.dir || (a.n || 0) - (b.n || 0));
 }
-const defaultPurchaseSort = view => ({ lines: { col: "date", dir: -1 }, items: { col: "times", dir: -1 }, suppliers: { col: "total", dir: -1 } }[view]);
+const defaultPurchaseSort = view => ({ lines: { col: "date", dir: -1 }, items: { col: "times", dir: -1 }, groups: { col: "total", dir: -1 }, suppliers: { col: "total", dir: -1 } }[view]);
 /**
  * What the Purchases explorer shows. lines: the lines already limited by period and fund. opts: {view, query, sort, flags}.
  * Returns {columns, rows (each {v, members?, n}), totals, matched, found (the matching order lines)}. The totals cover every matching order line, whatever the view.
  */
 function purchaseView(lines, opts) {
   const view = opts.view || "lines", found = searchPurchases(lines, opts.query);
-  const hasCatalog = lines.some(l => l.catalog);
-  const columns = PURCHASE_COLUMNS[view].filter(c => !c.optional || hasCatalog);
+  const columns = PURCHASE_COLUMNS[view].filter(c => !c.optional || lines.some(l => l[c.optional]));
   let rows;
   if (view === "items") rows = groupItems(found, opts.flags);
+  else if (view === "groups") rows = groupCategories(found);
   else if (view === "suppliers") rows = groupSuppliers(found);
   else rows = found.map(l => ({ key: String(l.i), line: l, v: { date: l.date, supplier: l.supplier, item: l.item, catalog: l.catalog, qty: l.qty, uom: l.uom,
-    unit: l.unit, tax: l.tax, total: l.total, po: l.po, status: l.status } }));
+    unit: l.unit, tax: l.tax, total: l.total, group: l.group, po: l.po, status: l.status } }));
   rows.forEach((r, n) => { r.n = n; });
   const sort = opts.sort && columns.some(c => c.id === opts.sort.col) ? opts.sort : defaultPurchaseSort(view);
   rows = sortPurchaseRows(rows, sort, view);
@@ -769,11 +792,11 @@ function purchaseView(lines, opts) {
 }
 /** CSV rows for the view as shown (every row, not only the ones paged in). */
 function purchaseRows(res) {
-  const head = res.columns.map(c => c.label);
+  const head = res.columns.map(c => (c.kind === "share" ? c.label + " (%)" : c.label));
   const out = [head];
   for (const r of res.rows) out.push(res.columns.map(c => {
     const v = r.v[c.id];
-    return c.kind === "change" && v != null ? Math.round(v * 10) / 10 : v;
+    return c.kind === "share" && v != null ? Math.round(v * 1000) / 10 : c.kind === "change" && v != null ? Math.round(v * 10) / 10 : v;
   }));
   return out;
 }
@@ -913,7 +936,7 @@ return {
   decode, hash53, assignKeys, lineContent, selectLines, MEASURES, lineValue, DIMENSIONS, SPLITS, TIME_DIMS, NO_VENDOR,
   dimInfo, compareValues, pivot, sortPivot, balances, statement, parseQuery, matchQuery, BAR_STEPS, timeBars, GRID_COLUMNS, cellText,
   haystack, columnMatcher, gridLines, csvCell, toCsv, pivotRows, makeNotesFile, readNotesFile, mergeStores,
-  decodePurchases, selectPurchases, purchaseTotals, searchPurchases, purchaseView, purchaseRows, groupItems, groupSuppliers,
+  decodePurchases, selectPurchases, purchaseTotals, searchPurchases, purchaseView, purchaseRows, groupItems, groupSuppliers, groupCategories, topCategories,
   PURCHASE_VIEWS, PURCHASE_COLUMNS, agentPrompt,
   monthsBetween, fundNets, rowSeries, recurringCharges, largestCharges, selectionTotals, selectionLines, encodeHash, decodeHash,
 };

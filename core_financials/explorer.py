@@ -121,7 +121,7 @@ def build_explorer(gl: pd.DataFrame, cfg, fin: dict, staff: bool) -> dict | None
 
 # ---------------------------------------------------------------- order lines (PO spend report)
 PURCHASE_COLS = ["date", "po", "supplier", "item", "catalog", "category", "account", "fund", "uom", "status",
-                 "qty", "unit_price", "tax", "total", "freight", "repeat"]
+                 "qty", "unit_price", "tax", "total", "freight", "repeat", "group"]
 
 
 def _num(v):
@@ -135,7 +135,7 @@ def build_purchases(po: pd.DataFrame | None, cfg, staff: bool) -> dict | None:
     price changes match the tables Python writes. The spend report's requester is never carried. In the staff
     edition lines charged to a personnel account are left out, as they already are from the suppliers-by-account
     table; `hidden_lines` says how many."""
-    from . import aggie
+    from . import aggie, purchase_review
     if po is None or not len(po):
         return None
     p = aggie._live(po)
@@ -149,8 +149,8 @@ def build_purchases(po: pd.DataFrame | None, cfg, staff: bool) -> dict | None:
     # Counted-once tax needs the repeat flag over the same lines the summary uses (all live lines).
     rep = aggie._repeat_of_line(aggie._live(po)).reindex(p.index)
     freight = aggie._is_freight(p)
-    order = p.assign(frt=freight, rpt=rep).sort_values(["created", "po", "line_no"], kind="stable")
-    names = {k: _Dict() for k in ("po", "supplier", "item", "catalog", "category", "account", "uom", "status")}
+    order = p.assign(frt=freight, rpt=rep, grp=purchase_review.categorize(p, cfg)).sort_values(["created", "po", "line_no"], kind="stable")
+    names = {k: _Dict() for k in ("po", "supplier", "item", "catalog", "category", "account", "uom", "status", "group")}
     funds = _Dict()
     rows = []
     for r in order.itertuples(index=False):
@@ -158,7 +158,9 @@ def build_purchases(po: pd.DataFrame | None, cfg, staff: bool) -> dict | None:
                      names["item"].add(r.item), names["catalog"].add(r.catalog), names["category"].add(r.category),
                      names["account"].add(r.account), funds.add(r.fund), names["uom"].add(r.uom),
                      names["status"].add(r.status), _num(r.qty), _num(r.unit_price), _num(r.tax),
-                     _num(r.line_total) or 0, 1 if r.frt else 0, 1 if r.rpt else 0])
+                     _num(r.line_total) or 0, 1 if r.frt else 0, 1 if r.rpt else 0, names["group"].add(r.grp)])
     return {"cols": PURCHASE_COLS, "rows": rows, "dict": {k: v.values for k, v in names.items()},
             "funds": funds.values, "hidden_lines": hidden,
+            "own_groups": purchase_review.has_rules(cfg), "unsorted": purchase_review.UNSORTED,
+            "checks": purchase_review.review(po, cfg, staff),
             "jump_up": aggie.PRICE_JUMP_UP, "jump_down": aggie.PRICE_JUMP_DOWN, "check_label": aggie.CHECK_PACK}

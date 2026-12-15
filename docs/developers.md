@@ -106,6 +106,11 @@ page, with no network call and no library.
   them. `build_dashboard_data(..., po=po)` adds it; the requester is never carried. The logic is `purchaseView` and
   friends in `assets/explorer.js` (tests: `node --test tests/js/purchases.test.js`), the page code is
   `buildPurchasesView` in `assets/explorer_ui.js`.
+- `query.py` is the search language in Python, used by `purchase_review.categorize` for the core's category rules. It must match
+  `parseQuery` and `matchQuery` in `assets/explorer.js`; `tests/test_purchase_review.py` runs both on the same searches.
+  `purchase_review.review` makes the "Check these" list. Both go into `DATA.purchase_x` and the agent files.
+- `agent_file.agent_pointers` reads the file table back from AGENTS.md for the Export to Agent button; it is put in the full
+  edition only (`DATA.meta.agent`), and `agentPrompt` in `assets/explorer.js` writes the prompt.
 - `finance.assessment()["by_month"]` and `finance.fy_opening()` are the two figures computed in Python.
   The `project` column is read from the GL and written to `ledger.csv`.
 - `assets/nav.js` is the grouped navigation as pure logic (`Nav.model`, `Nav.rank`): it decides which groups and links a

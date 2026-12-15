@@ -129,10 +129,14 @@ PURCHASES = """
 
 From the PO spend report. `internal/data/purchases.csv` has one row per purchase-order line ({n_lines:,} lines,
 {p_start} to {p_end}), canceled purchase orders left out: `created` (PO creation date), `po`, `status`,
-`supplier`, `item`, `catalog` (supplier item number; often blank), `category`, `qty`, `uom`, `unit_price`,
+`supplier`, `item`, `catalog` (supplier item number; often blank), `core_category`, `category` (campus's own), `qty`, `uom`, `unit_price`,
 `tax`, `line_total` (includes the tax), `freight` (true for freight, shipping and handling lines), `fund`
 and `account`. For "what did we pay for X", filter `item` (and `catalog` when it is filled in), not
 `supplier` alone, and report unit prices with their `uom`.
+
+**These lines have their own dates.** The complete fiscal years named above are the ledger's. For purchases, only
+these are complete: {po_complete}. Label any other year partial, whatever the ledger covers, and say that orders after
+{p_end} are not in the file.
 
 `internal/data/price_history.csv` has one row per item and supplier: `times_ordered`, `total_qty`, `first_price`,
 `latest_price`, `pct_change`, `lowest`, `highest`, `last_ordered`. Items are grouped by catalog number
@@ -140,6 +144,14 @@ when there is one, else by item description. Freight lines and lines with no uni
 A `flag` of "check unit or pack size" means the price rose more than 100% or fell more than 50%: that is
 usually a different pack size or unit, not a price change. Say so, and don't report it as a price move
 until someone has checked the order.
+
+`core_category` is {cats}. Use it when asked to categorize
+purchases, so the answer matches the dashboard; if the director wants different categories, offer rules for
+`purchase_categories` in `core-config.yaml` and a rebuild rather than sorting lines your own way.
+
+`internal/data/purchase_checks.csv` lists orders worth a second look (`check`, `why`): software or contracts charged
+to lab supplies, possible duplicates, and purchase orders open for a long time. They are questions, not errors:
+never report one as a mistake until someone has checked it.
 """
 
 PAYROLL = """
@@ -218,13 +230,13 @@ def _orders(orders: pd.DataFrame, aff: dict | None) -> pd.DataFrame:
 
 
 def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list, subs=None, per=None,
-                      purchases=None) -> list:
+                      purchases=None, purchase_checks=None) -> list:
     """Write internal/data/*.csv, internal/data/dashboard.json and AGENTS.md; return their paths."""
     out = Path(out)
     data = out / "internal" / "data"
     data.mkdir(parents=True, exist_ok=True)
     for old in ("ledger.csv", "orders.csv", "submissions.csv", "per_sample.csv", "purchases.csv",
-                "price_history.csv", "payroll_by_cycle.csv", "card_vendors.csv"):  # a table from an earlier build must not outlive its export
+                "price_history.csv", "payroll_by_cycle.csv", "card_vendors.csv", "purchase_checks.csv"):  # a table from an earlier build must not outlive its export
         (data / old).unlink(missing_ok=True)
     paths, rows, ledger_md, orders_md, ends = [], "", "", "", []
     (data / "dashboard.json").write_text(json.dumps(dash, indent=1, default=str), encoding="utf-8")
@@ -248,7 +260,7 @@ def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list,
                  "| RCCI usership tables and customer-type totals | `usership.xlsx` |\n")
         orders_md = ORDERS.format(n_orders=len(orders), o_start=f"{orders['ordered'].min():%Y-%m-%d}",
                                   o_end=f"{orders['ordered'].max():%Y-%m-%d}")
-        ends.append(f"{orders['ordered'].max():%Y-%m-%d} for orders")
+        ends.append(f"{orders['ordered'].max():%Y-%m-%d} for PPMS orders")
     subs_md = ""
     if subs is not None and len(subs):
         from .coreomics import AFTER, BEFORE, FOUND, NO_LAB, NO_ORDER, SHARED, UNSURE
@@ -275,7 +287,15 @@ def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list,
         purchases.to_csv(data / "purchases.csv", index=False, encoding="utf-8")
         paths.append(data / "purchases.csv")
         rows += "| What was bought, from whom, sales tax and freight | `internal/data/purchases.csv` |\n"
-        subs_md += PURCHASES.format(n_lines=len(purchases), p_start=purchases["created"].min(),
+        pd.DataFrame(purchase_checks or [], columns=["check", "date", "po", "supplier", "item", "account", "total", "why"]).to_csv(
+            data / "purchase_checks.csv", index=False, encoding="utf-8")
+        paths.append(data / "purchase_checks.csv")
+        rows += "| Orders worth a second look | `internal/data/purchase_checks.csv` |\n"
+        cats = ("the core's own category, from the rules in `core-config.yaml`" if cfg.purchase_categories
+                else "the campus purchase category without its code, because the core has set no categories of its own")
+        first, last = purchases["created"].min(), purchases["created"].max()
+        whole = [f for f in range(int(first[:4]), int(last[:4]) + 2) if first <= f"{f - 1}-07-31" and last >= f"{f}-06-01"]
+        subs_md += PURCHASES.format(cats=cats, po_complete=", ".join(f"FY{f}" for f in whole) or "none", n_lines=len(purchases), p_start=purchases["created"].min(),
                                     p_end=purchases["created"].max())
     if ag.get("price_history"):
         pd.DataFrame(ag["price_history"]).to_csv(data / "price_history.csv", index=False, encoding="utf-8")

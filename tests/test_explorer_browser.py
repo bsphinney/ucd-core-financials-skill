@@ -165,3 +165,14 @@ def test_the_folder_path_is_never_in_the_staff_edition(tmp_path):
     full, staff = ((folder / "out" / n).read_text(encoding="utf-8") for n in ("dashboard.html", "dashboard_STAFF.html"))
     assert '"agent":{"folder":' in full and "agentcore" in full
     assert '"agent":{' not in staff and "agentcore" not in staff
+
+
+@needs_chrome
+@pytest.mark.parametrize("name", ["full", "staff"])
+def test_purchases_by_category_and_the_check_these_list(runs, name):
+    g = runs[name]["pxGroups"]
+    assert "Uncategorized" in g["names"] and g["detail"] >= 1 and set(g["bars"]["sets"]) <= set(g["names"])
+    assert f"${g['bars']['sum']:,.0f}" == runs[name]["pxBars"]["total"]
+    c = runs[name]["pxChecks"]
+    if not c["hidden"]:
+        assert c["text"].startswith("Check these: ") and c["after"] != c["text"] and c["kept"]

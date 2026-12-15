@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import aggie, finance, usership
+from . import aggie, finance, purchase_review, usership
 from .affiliation import build_or_update, load_affiliations
 from .checks import run_checks, write_checks_md
 from .config import load_config
@@ -118,7 +118,8 @@ def run_build(folder, out=None) -> dict:
     from .agent_file import agent_pointers, write_agent_files
     outputs += write_agent_files(out, cfg, gl, orders, aff, fin,
                                  build_dashboard_data(fin, use, ag, checks, cfg, False), skipped, subs=subs, per=per,
-                                 purchases=aggie.purchase_lines(po) if po is not None and len(po) else None)
+                                 purchases=aggie.purchase_lines(po, cfg) if po is not None and len(po) else None,
+                                 purchase_checks=purchase_review.review(po, cfg))
     pointers = agent_pointers(out)
     for staff, name in editions:
         outputs.append(write_dashboard(build_dashboard_data(fin, use, ag, checks, cfg, staff, gl=gl, po=po, agent=pointers), cfg, out / name))

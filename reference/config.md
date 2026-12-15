@@ -15,6 +15,7 @@
 | `rcci_window` | Date window (Date Ordered) for RCCI Tables 1 and 2 | `{start: "2024-07-01", end: "2025-06-30"}` |
 | `fixed_costs` | Which expenses count as fixed: expense `groups`, plus single `accounts` by number or name. Sets the `fixed` column agents use for "percent fixed" | `null` (the personnel groups) |
 | `submissions` | Only with a CoreOmics export, for cost and revenue per sample. `other_services`: PPMS services whose samples never come through CoreOmics (text found in the service name). `cost_share`: share of expenses belonging to submitted-sample work, 0 to 1; `null` = its share of PPMS revenue | `{other_services: [], cost_share: null}` |
+| `purchase_categories` | Your own categories for the order lines in the PO spend report; see below | `[]` (the campus purchase categories) |
 | `assessment_note` | Your own sentence for the assessment panel; `null` keeps the neutral default | `null` |
 | `coa_overrides` | Override any key of `reference/ucd-chart-of-accounts.yaml` | `{}` |
 
@@ -31,6 +32,25 @@ Roles: `operating`, `reserve`, `general`, `workshop`, `other`. They are labels f
 readers; every listed fund is included in the totals. Quote fund codes so `13U00` and
 `12100` stay text. Leave out grant funds (20xxx) unless you want them in the core's
 operating picture.
+
+## Your own purchase categories
+
+Campus puts very different things in one purchase category. Give the core its own with a name and a search for each:
+
+```yaml
+purchase_categories:
+  - {name: "Service contracts", match: 'coverage OR "service contract"'}
+  - {name: "Columns", match: "column NOT holder"}
+  - {name: "Enzymes", match: "trypsin OR pepsin"}
+```
+
+- `match` is written as in the dashboard's search box: words must all appear; `OR`, `NOT`, brackets and "exact phrases"
+  work, in any case. It looks at the item, catalog number, supplier, PO number, campus category and account. Put a match
+  that holds double quotes inside single quotes.
+- Rules are tried from the top and the first match wins, so put the specific ones first.
+- Freight lines are always "Freight and shipping". A line no rule matches is "Uncategorized", so nothing is lost.
+- Words match inside longer words: `tips` also finds `epTIPS`, and `column` finds `columns`.
+- Rebuild to see the change. Try a search on the Purchases tab first to see what a rule would catch.
 
 ## Overriding campus defaults
 

@@ -145,7 +145,7 @@ browser from those lines; the only figures computed in Python are the opening ba
   - *Period* is the purchase order's creation date, and the fund selector uses the charge fund. "All time" has no
     lower limit, so it also includes order lines dated before the first ledger date.
   - *Search* uses the same rules as the transactions grid (all words must match; AND, OR, NOT in any
-    case, brackets, "exact phrase", and -word for NOT word; AND binds tighter than OR) over item, catalog number, supplier, PO number, purchase category and account.
+    case, brackets, "exact phrase", and -word for NOT word; AND binds tighter than OR) over item, catalog number, supplier, PO number, purchase category (the campus one and yours) and account.
   - *Bar chart*: the line totals (tax and freight included) of every matching order line, by purchase order month,
     fiscal quarter or fiscal year. Empty steps are drawn as zero, and the chart stops at the newest order in the
     report, because nothing is known after it. The Transactions tab has the same chart of its matching lines, with
@@ -157,6 +157,16 @@ browser from those lines; the only figures computed in Python are the opening ba
     line and lines with no unit price are skipped; first and latest price are the earliest and latest order in the
     period; a change over +100% or under -50% is flagged "check unit or pack size". Over all time it equals the
     price-history table. Opening a row lists each order of the item.
+  - *By category* uses the rules in `purchase_categories` (reference/config.md), else the campus purchase category.
+    Freight lines are always "Freight and shipping"; the first matching rule wins; the rest is "Uncategorized". Amounts
+    are the same as in the strip above, so the categories add up to its total. The bars are then split by the seven
+    largest categories and "All other categories".
+  - *Check these* is worked out at build time over every fund and date, and gives reasons to look, not errors:
+    (1) a description with software, license, subscription, "contract term" or a service, maintenance, support or
+    coverage contract, agreement or plan, charged to an account in the Lab Supplies & Chemicals group; (2) the same
+    supplier, item, quantity and unit price on another purchase order at most 30 days earlier (lines of $50 or more,
+    freight left out), which can be a normal reorder; (3) purchase orders with status OPEN more than 180 days before the
+    newest order in the report, once per purchase order. Ticks for "reviewed" are kept in the browser, with the notes.
   - *By supplier* gives order lines, distinct purchase orders, goods, sales tax, freight, total and last order date.
   - *Staff edition.* The same view; order lines charged to a personnel account are left out (as they are from the
     suppliers-by-account table) and the page says how many.

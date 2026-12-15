@@ -89,6 +89,13 @@ window.addEventListener("load", () => setTimeout(async () => {
       const strip = () => $$("#px-strip .kpi .v").pop().textContent, month = bars("#px-bars"), total = strip();
       change($("#px-bars .rb-step"), "fy"); await sleep(100);
       r.pxBars = { month, fy: bars("#px-bars"), total };
+      change($("#px-view"), "groups"); await sleep(100);
+      click($("#px-body tr.drow")); await sleep(50);
+      r.pxGroups = { names: $$("#px-body tr.drow td:first-child").map(t => t.textContent), bars: bars("#px-bars"), detail: $$("#px-body tr.detail tbody tr").length };
+      r.pxChecks = { hidden: $("#px-checks").hidden, text: $("#px-checks summary").textContent, kinds: $$("#px-checks h4").map(h => h.textContent) };
+      const tick = $("#px-checks input");
+      if (tick) { tick.checked = true; change(tick); r.pxChecks.after = $("#px-checks summary").textContent; r.pxChecks.kept = Object.values(localStorage).some(v => v.includes("check|")); }
+      change($("#px-view"), "lines"); await sleep(50);
       input($("#x-q"), "acetonitrile"); await sleep(450);
       r.purchases = { n0, n1: $("#px-count").textContent.slice(0, 50), strip: $$("#px-strip .kpi").length };
       input($("#x-q"), "");

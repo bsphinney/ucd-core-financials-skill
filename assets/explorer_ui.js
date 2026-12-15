@@ -65,7 +65,7 @@ function resultBars(host, series, onPick) {
     host.hidden = !bars.length;
     $(".rb-box").innerHTML = "";
     if (!bars.length) return;
-    const used = series.filter(s => bars.some(b => Math.abs(b[s.name]) >= 0.005));
+    const used = (o.series || series).filter(s => bars.some(b => Math.abs(b[s.name]) >= 0.005));
     const stepName = E.BAR_STEPS.find(s => s.id === step).label.toLowerCase();
     $(".rb-title").textContent = `${o.title} by ${stepName}`;
     $(".rb-note").textContent = o.note || "";
@@ -76,28 +76,31 @@ function resultBars(host, series, onPick) {
     c.setAttribute("role", "img");
     c.setAttribute("aria-label", `${$(".rb-title").textContent}. The same numbers are in the table below.`);
     chart = new Chart(c, { type: "bar", data: { labels: bars.map(b => b.label), datasets: used.map(s => ({ label: s.label, data: bars.map(b => b[s.name]), backgroundColor: s.color, borderRadius: 3, maxBarThickness: 48 })) },
-      options: { animation: false, maintainAspectRatio: false, scales: { y: moneyAxis(), x: { grid: { display: false } } },
+      options: { animation: false, maintainAspectRatio: false, scales: { y: { ...moneyAxis(), stacked: !!o.stacked }, x: { grid: { display: false }, stacked: !!o.stacked } },
         plugins: { legend: { display: used.length > 1, position: "bottom" }, tooltip: { callbacks: { label: t => `${t.dataset.label}: ${usd2(t.parsed.y)}`, footer: t => { const n = bars[t[0].dataIndex].count; return `${n.toLocaleString()} line${n === 1 ? "" : "s"}`; } } } } } });
     if (onPick) clickChart(chart, i => { if (bars[i]) onPick(bars[i], step); });
   }
   $(".rb-step").addEventListener("change", e => { step = e.target.value; if (last) draw(...last); });
   return { draw, clear: () => { last = null; if (chart) { chart.destroy(); chart = null; } host.hidden = true; } };
 }
+const BAR_COLORS = [GOLD, "#3D8FD9", "#5FAA4E", "#A96FE8", "#E86A3B", "#17A89A", "#C94F63", NEUTRAL];
 const SEARCH_HELP = 'Words must all match. Use OR for either one, NOT (or -word) to leave one out, ( ) to group, and "quotes" for an exact phrase.';
 
 /* ---------- the Purchases view: order lines from the PO spend report ----------
  * host: the tab panel to fill. scope: null (no ledger, so no period or fund control) or {get(): {from, to, funds, openBelow}, text()}.
+ * marks: {has(key), set(key, on)}: which "Check these" rows the person has marked as reviewed, kept in the browser.
  * Returns {redraw, setQuery(q), csvRows()}. Pure logic is in explorer.js (purchaseView and friends). */
-function buildPurchasesView(host, scope) {
+function buildPurchasesView(host, scope, marks) {
   const P = D.purchase_x, E = Explorer;
   if (!P) return null;
   const all = E.decodePurchases(P), flags = { up: P.jump_up, down: P.jump_down, label: P.check_label };
   const st = { view: "lines", q: "", sort: null, shown: 200, open: new Set(), res: null };
   host.insertAdjacentHTML("beforeend", `
-    <p class="tabintro">Search every order line from the PO spend report: type a supply, catalog number, supplier, PO number, purchase category or account in the search box above, and see each time it was bought. Canceled purchase orders are left out.</p>
+    <p class="tabintro">Search every order line from the PO spend report: type a supply, catalog number, supplier, PO number, category or account in the search box above, and see each time it was bought. Canceled purchase orders are left out.</p>
     <div class="xrow no-print">
       <label for="px-view">Show <select id="px-view">${E.PURCHASE_VIEWS.map(v => `<option value="${esc(v.id)}">${esc(v.label)}</option>`).join("")}</select></label>
     </div>
+    <details class="pxchecks" id="px-checks" hidden><summary></summary><div></div></details>
     <p class="note" id="px-scope"></p>
     <div id="px-strip" class="grid g4" role="status"></div>
     <div id="px-bars" hidden></div>
@@ -112,6 +115,7 @@ function buildPurchasesView(host, scope) {
       case "money": case "price": return usd2(v);
       case "qty": return Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
       case "int": return Number(v).toLocaleString();
+      case "share": return pct(v, 1);
       case "change": return (v > 0 ? "+" : "") + v.toFixed(0) + "%";
       default: return esc(v);
     }
@@ -127,13 +131,19 @@ function buildPurchasesView(host, scope) {
       + r.members.map(m => `<tr><td>${esc(m.date)}</td><td>${esc(m.po)}</td><td class="num">${m.qty == null ? "" : Number(m.qty).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td><td>${esc(m.uom)}</td><td class="num">${usd2(m.unit)}</td><td class="num">${usd2(m.tax)}</td><td class="num">${usd2(m.total)}</td></tr>`).join("")
       + `</tbody></table>`;
   }
+  function categoryTable(r) {
+    const m = r.members.slice(0, 100);
+    return `<table><caption class="sr">Order lines in this category</caption><thead><tr><th scope="col">Date</th><th scope="col">Supplier</th><th scope="col">Item</th><th scope="col">PO</th><th scope="col" class="num">Line total</th></tr></thead><tbody>`
+      + m.map(l => `<tr><td>${esc(l.date)}</td><td>${esc(l.supplier)}</td><td>${esc(l.item)}</td><td>${esc(l.po)}</td><td class="num">${usd2(l.total)}</td></tr>`).join("") + `</tbody></table>`
+      + (r.members.length > m.length ? `<p class="note">The ${m.length} largest of ${r.members.length.toLocaleString()} lines.</p>` : "");
+  }
   function drawBody(res) {
-    const shown = res.rows.slice(0, st.shown), n = res.columns.length, expand = res.view === "items";
+    const shown = res.rows.slice(0, st.shown), n = res.columns.length, expand = res.view === "items" || res.view === "groups";
     $("px-body").innerHTML = shown.map(r => {
       const open = expand && st.open.has(r.key);
       const tds = res.columns.map(c => `<td class="${c.num ? "num" : ""}${c.id === "flag" && r.v.flag ? " neg" : ""}">${cell(c, r.v[c.id])}</td>`).join("");
-      const head = expand ? `<tr class="click drow" tabindex="0" role="button" aria-expanded="${open}" aria-label="${esc(r.v.item)}: show every order" data-k="${esc(r.key)}">${tds}</tr>` : `<tr>${tds}</tr>`;
-      return head + (open ? `<tr class="detail"><td colspan="${n}">${memberTable(r)}</td></tr>` : "");
+      const head = expand ? `<tr class="click drow" tabindex="0" role="button" aria-expanded="${open}" aria-label="${esc(r.v.item || r.v.group)}: show every order" data-k="${esc(r.key)}">${tds}</tr>` : `<tr>${tds}</tr>`;
+      return head + (open ? `<tr class="detail"><td colspan="${n}">${(res.view === "groups" ? categoryTable : memberTable)(r)}</td></tr>` : "");
     }).join("") || `<tr><td colspan="${n}" class="note">No order lines match.</td></tr>`;
     $("px-more").hidden = shown.length >= res.rows.length;
   }
@@ -150,17 +160,41 @@ function buildPurchasesView(host, scope) {
       : "No ledger was loaded, so there is no period or fund choice: every order line is shown.";
     $("px-strip").innerHTML = [["Order lines", t.lines.toLocaleString()], ["Goods", usd(t.goods)], ["Sales tax", usd(t.tax) + (t.taxPct == null ? "" : ` (${pct(t.taxPct, 1)} of goods)`)],
       ["Freight and shipping", usd(t.freight)], ["Total", usd(t.total)]].map(([k, v]) => `<div class="kpi"><div class="l">${esc(k)}</div><div class="v" style="font-size:18px">${esc(v)}</div></div>`).join("");
-    const what = { lines: "order lines", items: "items (one row per item and supplier)", suppliers: "suppliers" }[st.view];
+    const what = { lines: "order lines", items: "items (one row per item and supplier)", suppliers: "suppliers", groups: "categories" }[st.view];
     $("px-count").textContent = `${res.rows.length.toLocaleString()} ${what}${res.rows.length > st.shown ? `; showing the first ${st.shown.toLocaleString()}` : ""}. The totals above cover all ${t.lines.toLocaleString()} matching order lines.`;
     drawHead(res); drawBody(res);
     const cut = !sc.to || sc.to > lastOrder;   // never draw empty bars after the spend report ends: nothing is known there
-    bars.draw(res.found, { from: sc.from && sc.from <= lastOrder ? sc.from : "", to: cut ? lastOrder : sc.to, values: { total: l => l.total },
+    const split = st.view === "groups" ? E.topCategories(res.found, BAR_COLORS.length) : null;
+    bars.draw(res.found, { from: sc.from && sc.from <= lastOrder ? sc.from : "", to: cut ? lastOrder : sc.to, ...(split ? { stacked: true, series: split.names.map((g, n) => ({ name: "c" + n, label: g, color: BAR_COLORS[n] })),
+        values: Object.fromEntries(split.names.map((g, n) => ["c" + n, l => (split.of(l) === g ? l.total : 0)])) } : { values: { total: l => l.total } }),
       title: st.q.trim() ? `Spending on "${st.q.trim()}"` : "Spending on purchase orders",
       note: `Bars add up to the Total above, by purchase order date.${cut ? ` The newest order in the spend report is dated ${lastOrder}; later orders are not in it.` : ""}` });
     $("px-note").innerHTML = (st.view === "items" ? `A row is one item from one supplier (catalog number when the export has one, else the item description). Click a row, or press Enter on it, to list every order. Freight lines and lines with no unit price are left out of this view. A price change over +${esc(flags.up)}% or under ${esc(flags.down)}% is flagged "${esc(flags.label)}" because a different pack size or unit looks like a price change; check the order before relying on it. ` : "")
+      + (st.view === "groups" ? (P.own_groups ? `Categories are your own rules from core-config.yaml; a line no rule matches is ${esc(P.unsorted)}. ` : "These are the campus purchase categories. To use your own, add rules to purchase_categories in core-config.yaml and rebuild, or ask Claude to do it. ") + "Click a row to list its order lines. " : "")
       + "Amounts include sales tax; goods + sales tax + freight = total, as in the yearly table in the full report."
       + (P.hidden_lines ? ` ${P.hidden_lines.toLocaleString()} order line${P.hidden_lines === 1 ? "" : "s"} charged to personnel accounts ${P.hidden_lines === 1 ? "is" : "are"} left out of this edition.` : "");
   }
+  /* orders worth a second look: worked out when the dashboard was built, for every fund and date */
+  const checks = P.checks || [], checkKey = c => `check|${c.check}|${c.po}|${c.item}|${c.total}`;
+  function drawChecks() {
+    const box = $("px-checks"), done = c => !!marks && marks.has(checkKey(c)), left = checks.filter(c => !done(c));
+    box.hidden = !checks.length;
+    if (!checks.length) return;
+    box.querySelector("summary").textContent = left.length ? `Check these: ${left.length} order${left.length === 1 ? "" : "s"} worth a second look` : `Check these: all ${checks.length} reviewed`;
+    const kinds = [...new Set(checks.map(c => c.check))];
+    box.querySelector("div").innerHTML = `<p class="note">Reasons to look, not errors. This list covers every fund and date and ignores the search. ${marks ? "Tick a row once you have checked it; ticks are saved in this browser only." : ""}</p>`
+      + kinds.map(k => { const list = checks.filter(c => c.check === k).sort((a, b) => done(a) - done(b));
+        return `<h4>${esc(k)} (${list.filter(c => !done(c)).length})</h4><div style="overflow-x:auto"><table><thead><tr>${marks ? `<th scope="col">Reviewed</th>` : ""}<th scope="col">Date</th><th scope="col">Supplier</th><th scope="col">Item</th><th scope="col" class="num">Total</th><th scope="col">PO</th><th scope="col">Why</th></tr></thead><tbody>`
+          + list.map(c => `<tr class="${done(c) ? "done" : ""}">${marks ? `<td><input type="checkbox" data-n="${checks.indexOf(c)}" aria-label="Reviewed: ${esc(c.item)}"${done(c) ? " checked" : ""}></td>` : ""}<td>${esc(c.date)}</td><td>${esc(c.supplier)}</td><td>${esc(c.item)}</td><td class="num">${usd2(c.total)}</td><td>${esc(c.po)}</td><td>${esc(c.why)}</td></tr>`).join("") + `</tbody></table></div>`; }).join("");
+  }
+  $("px-checks").addEventListener("change", e => {
+    const n = e.target.dataset.n;
+    if (n === undefined) return;
+    marks.set(checkKey(checks[n]), e.target.checked); drawChecks();
+    const again = $("px-checks").querySelector(`input[data-n="${n}"]`);
+    if (again) again.focus();
+  });
+  drawChecks();
   $("px-view").addEventListener("change", e => { st.view = e.target.value; st.sort = null; st.shown = 200; st.open = new Set(); redraw(); });
   $("px-head").addEventListener("click", e => {
     const b = e.target.closest("button.sortbtn");
@@ -182,7 +216,7 @@ function buildPurchasesView(host, scope) {
   $("px-body").addEventListener("keydown", e => { const tr = e.target.closest("tr.drow"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(tr); } });
   $("px-more").addEventListener("click", () => { st.shown += 200; drawBody(st.res); $("px-count").textContent = $("px-count").textContent.replace(/; showing the first [\d,]+/, `; showing the first ${Math.min(st.shown, st.res.rows.length).toLocaleString()}`); });
   redraw();
-  return { redraw, setQuery: q => { st.q = q; st.shown = 200; redraw(); }, csvRows: () => E.purchaseRows(st.res), view: () => st.view, totals: () => st.res.totals };
+  return { redraw, drawChecks, setQuery: q => { st.q = q; st.shown = 200; redraw(); }, csvRows: () => E.purchaseRows(st.res), view: () => st.view, totals: () => st.res.totals };
 }
 
 /* ---------- the Explore panel: fund cards, period, tabs ---------- */
@@ -282,7 +316,7 @@ function buildExplorer() {
   const fundText = () => (S.fund === "all" ? "all funds" : fundLabels[S.fund]);
 
   function storeNote(msg) {
-    const n = Object.keys(store.notes).length, v = Object.keys(store.vendors).length;
+    const n = Object.keys(store.notes).filter(k => !k.startsWith("check|")).length, v = Object.keys(store.vendors).length;
     $("x-store-note").innerHTML = `<b>Notes and renamed vendors are saved in this browser only</b>, not in this file${staff ? " (the staff edition keeps its own, separate from the full dashboard's)" : ""}. `
       + (storeOK ? `Now saved: ${n} note${n === 1 ? "" : "s"}${staff ? "" : ` and ${v} renamed vendor${v === 1 ? "" : "s"}`}. ` : `<span class="neg">This browser is not letting the page save anything (a private window can do that), so notes will be lost when you close it. Use Export notes to keep them.</span> `)
       + `Export notes saves a small file you can keep or open in another browser with Import notes. ${msg ? `<span role="status"><b>${esc(msg)}</b></span>` : ""}`;
@@ -818,7 +852,8 @@ function buildExplorer() {
   if (P) {
     draw.purchases = () => {
       if (!pvx) {
-        pvx = buildPurchasesView(tp("purchases"), X ? { get: () => ({ from: S.from, to: S.to, funds: S.fund === "all" ? null : [S.fund], openBelow: X.data_min }), text: () => `${periodText()}, ${fundText()}` } : null);
+        pvx = buildPurchasesView(tp("purchases"), X ? { get: () => ({ from: S.from, to: S.to, funds: S.fund === "all" ? null : [S.fund], openBelow: X.data_min }), text: () => `${periodText()}, ${fundText()}` } : null,
+          { has: k => k in store.notes, set: (k, on) => { if (on) store.notes[k] = "reviewed"; else delete store.notes[k]; saveStore(); } });
         if (S.q.pu) pvx.setQuery(S.q.pu);
       } else pvx.redraw();
     };
@@ -861,6 +896,8 @@ function buildExplorer() {
     } else if (buying && pvx) {
       const t = pvx.totals();
       view.push(`Result: ${t.lines.toLocaleString()} purchase-order lines, ${usd2(t.total)} in total (goods ${usd2(t.goods)}, sales tax ${usd2(t.tax)}, freight ${usd2(t.freight)}), dated by purchase order`);
+      const newest = P.rows.reduce((d, r) => (r[P.cols.indexOf("date")] > d ? r[P.cols.indexOf("date")] : d), "");
+      if (!S.to || S.to > newest) view.push(`The newest purchase order in the data is dated ${newest}, so the period really ends there`);
       if (X && S.from <= X.data_min) view.push("Order lines older than the first ledger date are included, so don't apply the start date to purchases.csv");
     } else if (S.tab === "statement" && lastStatement) view.push(`Result: money in ${usd2(lastStatement.in)}, money out ${usd2(lastStatement.out)}, net ${usd2(lastStatement.net)}`);
     else if (S.tab === "analyze") view.push(`Table: ${S.pv.dim} by ${S.pv.split}, measure ${S.pv.measure}`);
@@ -892,6 +929,7 @@ function buildExplorer() {
     saveStore();
     storeNote(`Imported ${Object.keys(r.notes).length} notes${staff ? "" : ` and ${Object.keys(r.vendors).length} vendor names`}.`);
     if (X) { dirty.add("analyze"); dirty.add("transactions"); drawActive(); drawVendors(); }
+    if (pvx) pvx.drawChecks();
   });
 
   /* ===== start: remembered view, then the address ===== */
