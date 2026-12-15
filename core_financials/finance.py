@@ -104,6 +104,33 @@ def _service_month(a) -> pd.Series:
     return pd.Series([one(n, d) for n, d in zip(a["journal_name"], a["date"])], index=a.index, dtype="period[M]")
 
 
+def assessment_months(a_m, ext_m, posted, rate) -> list:
+    """One row per sales month: sales, expected at the rate, charged, difference, status, date posted.
+
+    Status is "matches" (charged equals the rate times sales to the cent), "differs", or "not yet charged"
+    (a sales month after the most recent charge). A month with a charge but no sales is listed as "differs".
+    The match counts in `assessment()` come from these rows, so the table and the check cannot disagree.
+    """
+    last = max(a_m.index) if len(a_m) else None
+    rows = []
+    for m in sorted(set(ext_m.index) | set(a_m.index)):
+        sales, charged = float(ext_m.get(m, 0.0)), float(a_m.get(m, 0.0))
+        if abs(sales) <= 0.005 and abs(charged) <= 0.005:
+            continue
+        expected = rate * sales
+        if abs(sales) > 0.005 and (last is None or m > last):
+            status = "not yet charged"
+        elif abs(charged - expected) <= 0.01:
+            status = "matches"
+        else:
+            status = "differs"
+        d = posted.get(m)
+        rows.append({"month": str(m), "sales": round(sales, 2), "expected": round(expected, 2),
+                     "charged": round(charged, 2), "difference": round(round(charged, 2) - round(expected, 2), 2), "status": status,
+                     "posted": d.strftime("%Y-%m-%d") if d is not None else "", "has_sales": abs(sales) > 0.005})
+    return rows
+
+
 def assessment(gl, cfg) -> dict:
     coa = cfg.coa
     a = gl[gl["role"] == "assessment"]
@@ -115,11 +142,14 @@ def assessment(gl, cfg) -> dict:
     ext_income = float(-ext["amount"].sum())
     ext_m = (-ext["amount"]).groupby(ext["date"].dt.to_period("M")).sum()
     a_m = a["amount"].groupby(_service_month(a)).sum()
-    last = max(a_m.index) if len(a_m) else None
-    months = [m for m, v in ext_m.items() if abs(v) > 0.005 and last is not None and m <= last]
-    unposted = [str(m) for m, v in ext_m.items() if abs(v) > 0.005 and (last is None or m > last)]
-    matched = sum(1 for m in months if abs(a_m.get(m, 0.0) - coa["assessment_rate"] * ext_m[m]) <= 0.01)
+    posted = a["date"].groupby(_service_month(a)).max()
+    by_month = assessment_months(a_m, ext_m, posted, coa["assessment_rate"])
+    with_sales = [r for r in by_month if r["has_sales"]]
+    months = [r for r in with_sales if r["status"] != "not yet charged"]
+    unposted = [r["month"] for r in with_sales if r["status"] == "not yet charged"]
+    matched = sum(1 for r in months if r["status"] == "matches")
     return {
+        "by_month": by_month,
         "total": total,
         "contra_total": contra,
         "by_fy": _by_fy(a, 1),
@@ -324,6 +354,26 @@ def pnl_beginning(gl, pnl: list, fy: int) -> tuple:
     return b, p, -sum(r["ending"] for r in pnl)
 
 
+def fy_opening(gl, pnl) -> dict:
+    """Opening balance (surplus-positive) of each fiscal year in the ledger that the Department P&L can honestly give.
+
+    The P&L fixes one year's balance; other years are rolled forward or back with the ledger's operating net,
+    which is only right when every year in between has all 12 months. A year that fails that test is left out
+    rather than guessed, as is everything when there is no P&L or it matches no ledger year."""
+    if not pnl or gl is None or not len(gl):
+        return {}
+    complete = set(complete_fys(_op(gl)["date"]))
+    out = {}
+    for fy in sorted(int(f) for f in _op(gl)["fy"].unique()):
+        b, p, _ = pnl_beginning(gl, pnl, fy)
+        if b is None:
+            continue
+        between = range(fy, p) if fy <= p else range(p, fy)
+        if all(y in complete for y in between):
+            out[fy] = float(b)
+    return out
+
+
 def _bridge_block(gl, cfg, fy, beginning, pnl) -> dict:
     if not fy:
         return {"fy": None, "steps": [], "pnl_fy": None, "pnl_ending": None}
@@ -357,6 +407,7 @@ def compute_finance(gl, cfg, balances_beginning: float | None = None, subledger=
         "carryforward": carryforward(gl),
         "balance_series": balance_series(gl),
         "bridge": _bridge_block(gl, cfg, latest_complete, balances_beginning, pnl),
+        "fy_opening": fy_opening(gl, pnl),
         "forecast": forecast(gl, cfg),
         "top_revenue": top_accounts(gl, "income"),
         "top_expense": top_accounts(gl, "expense"),

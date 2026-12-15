@@ -15,13 +15,13 @@ WIDE_SIG = {"Fund", "Account", "JE Accounting Date", "Accounted Net"}
 PAGE_MAP = {"Fund": "fund", "Fund Description": "fund_desc", "Account": "account",
             "Account Description": "account_desc", "Journal Category": "journal_category",
             "Journal Name": "journal_name", "Journal Source": "journal_source", "Accounting Period": "period", "Journal Accounting Date": "date",
-            "Actuals": "amount", "Journal Line Description": "line_desc"}
+            "Actuals": "amount", "Journal Line Description": "line_desc", "Project": "project"}
 WIDE_MAP = {"Fund": "fund", "Fund Description": "fund_desc", "Account": "account",
             "Account Description": "account_desc", "JE Category": "journal_category", "JE Name": "journal_name",
             "JE Source": "journal_source", "JE Accounting Period": "period", "JE Accounting Date": "date", "Accounted Net": "amount",
-            "Supplier/Customer Name": "supplier", "Transaction Line Description": "line_desc"}
+            "Supplier/Customer Name": "supplier", "Transaction Line Description": "line_desc", "Project": "project"}
 COLUMNS = ["fund", "fund_desc", "account", "account_desc", "journal_category", "journal_name", "journal_source", "period",
-           "date", "amount", "supplier", "line_desc", "source_file", "layout"]
+           "date", "amount", "supplier", "line_desc", "project", "source_file", "layout"]
 
 
 def _normalise(df: pd.DataFrame, mapping: dict, layout: str, source: str) -> pd.DataFrame:
@@ -32,7 +32,7 @@ def _normalise(df: pd.DataFrame, mapping: dict, layout: str, source: str) -> pd.
     out["fund"] = out["fund"].map(norm_code)
     out["account"] = out["account"].map(norm_code)
     for col in ["fund_desc", "account_desc", "journal_category", "journal_name", "journal_source", "period",
-                "supplier", "line_desc"]:
+                "supplier", "line_desc", "project"]:
         out[col] = out[col].fillna("").astype(str).str.strip()
     out["date"] = pd.to_datetime(out["date"], errors="coerce")
     out["amount"] = pd.to_numeric(out["amount"], errors="coerce").fillna(0.0).astype(float)

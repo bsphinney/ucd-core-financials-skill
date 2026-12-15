@@ -14,6 +14,7 @@ from openpyxl import Workbook
 
 DEPT, DEPT_DESC = "XEXC001", "Example Core"
 PROJECT, PROJECT_DESC = "AR09999901", "EXAMPLE CORE"
+UPGRADE_PROJECT, UPGRADE_DESC = "AR09999902", "EXAMPLE INSTRUMENT UPGRADE"
 FUNDS = {"12100": "Sales and Services Rate Based", "16200": "Sales and Service Reserves",
          "13U00": "COFI University Common Funds"}
 
@@ -113,11 +114,11 @@ def make_gl(rng):
     rows = []
     seq = [100000]
 
-    def add(fund, acct, date, amount, cat, jname=None, supplier="", line="", source=""):
+    def add(fund, acct, date, amount, cat, jname=None, supplier="", line="", source="", project=""):
         seq[0] += 1
         rows.append({"fund": fund, "account": acct, "date": date, "amount": round(amount, 2), "category": cat,
                      "journal": jname or f"{cat} {seq[0]}", "supplier": supplier, "line": line, "seq": seq[0],
-                     "source": source or cat})
+                     "source": source or cat, "project": project})
 
     def ucpath(date, code):
         """A payroll journal name in the UCPath style: pay date, then M (monthly) or B (biweekly) cycle code."""
@@ -166,10 +167,10 @@ def make_gl(rng):
             add("12100", "445100", d(30), 1200.0, "Receivables", jname="Bad debt write-off")
         if (y, m) == (2024, 10):
             add("12100", "525900", d(17), 48000.0, "Purchase Invoices", supplier=SUPPLIERS["525900"][0],
-                line="stage controller upgrade")
+                line="stage controller upgrade", project=UPGRADE_PROJECT)
         if (y, m) == (2025, 11):
             add("16200", "525900", d(6), 31000.0, "Purchase Invoices", supplier=SUPPLIERS["525900"][0],
-                line="detector replacement")
+                line="detector replacement", project=UPGRADE_PROJECT)
     # a fund outside the config, to prove it is filtered out
     add("20700", "522400", datetime(2025, 2, 3), 999.0, "Purchase Invoices")
     return rows
@@ -184,7 +185,8 @@ def gl_page_rows(gl):
             "Financial Department Description": DEPT_DESC, "Account": r["account"],
             "Account Description": ACCOUNTS[r["account"]], "Purpose": "40",
             "Purpose Description": "Instruction Dept Research", "Program": "000",
-            "Program Description": "Default Program Value", "Project": PROJECT, "Project Description": PROJECT_DESC,
+            "Program Description": "Default Program Value", "Project": r["project"] or PROJECT,
+            "Project Description": UPGRADE_DESC if r["project"] else PROJECT_DESC,
             "Activity": "000000", "Activity Description": "Default Activity Value", "Document Type": "Journal",
             "Accounting Sequence Number": str(r["seq"]), "Journal Source": r["source"],
             "Journal Category": r["category"], "Journal Batch Name": f"Batch {r['seq']}",

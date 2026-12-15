@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 
 LEDGER_COLS = ["date", "month", "fy", "fund", "fund_desc", "account", "account_desc", "role", "group", "amount",
-               "report_amount", "fixed", "journal_category", "journal_name", "journal_source", "supplier", "line_desc", "source_file"]
+               "report_amount", "fixed", "journal_category", "journal_name", "journal_source", "supplier", "line_desc", "project", "source_file"]
 
 GUIDE = """# {core}: answering questions from this folder
 
@@ -68,8 +68,8 @@ One row per general-ledger line in the core's funds ({funds}). Read `fund` and `
   cost), `contra` (deductions from revenue such as write-offs), `carryforward` (balance brought
   forward: leave it out of every operating total) or `other`.
 - `group` is the expense or revenue category: {groups}.
-- `month` is YYYY-MM; `fy` is the fiscal year. `supplier` and `line_desc` are filled only where the
-  export carries them.
+- `month` is YYYY-MM; `fy` is the fiscal year. `supplier`, `line_desc` and `project` are filled only
+  where the export carries them.
 
 **Biggest expenses and how they change:** filter `role == "expense"`, sum `amount` by `group` (or by
 `account_desc` for more detail), then by `fy` or `month`. Single months are lumpy: an annual service
