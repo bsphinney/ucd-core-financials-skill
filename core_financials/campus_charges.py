@@ -23,7 +23,7 @@ JOURNAL_UNIT = re.compile(r"^([A-Z0-9]{5,8})_")
 PPMS_CORE = re.compile(r"PPMS\d+-([A-Za-z][A-Za-z0-9]*)-", re.I)
 OWN, OTHER = "Your own department (moves and corrections)", "Other campus charges"
 NEW_MONTHS, REGULAR_MONTHS, STEADY, RISE = 12, 4, 0.05, 0.05
-COLS = ["provider", "identified", "date", "fund", "account", "account_desc", "journal", "line", "source", "amount"]
+COLS = ["type", "provider", "identified", "date", "fund", "account", "account_desc", "journal", "line", "source", "amount"]
 
 
 def _own_prefix(cfg) -> str:
@@ -75,8 +75,16 @@ def find(gl: pd.DataFrame | None, cfg) -> pd.DataFrame:
         what = _clean(r.journal_name) or _clean(r.line_desc) or r.journal_source
         return f"Not identified: {what}" + (f" (department {dept})" if dept else ""), False
 
+    kinds = [(r["name"], parse(r["match"])) for r in [*cfg.campus_charge_types, *(cfg.coa.get("campus_charge_types") or [])]]
+
+    def kind(r, name) -> str:
+        if name == OWN:
+            return "Corrections"
+        hay = "\u0001".join((name, r.journal_name, r.line_desc, r.journal_source, r.account_desc)).lower()
+        return next((k for k, tree in kinds if matches(tree, hay)), "Other")
+
     who = [provider(r, o, u) for r, o, u in zip(g.itertuples(), ours, unit)]
-    out = pd.DataFrame({"provider": [w[0] for w in who], "identified": [w[1] for w in who], "date": g["date"].values,
+    out = pd.DataFrame({"type": [kind(r, w[0]) for r, w in zip(g.itertuples(), who)], "provider": [w[0] for w in who], "identified": [w[1] for w in who], "date": g["date"].values,
                         "fund": g["fund"].values, "account": g["account"].values, "account_desc": g["account_desc"].values,
                         "journal": g["journal_name"].values, "line": g["line_desc"].values,
                         "source": g["journal_source"].values, "amount": g["amount"].astype(float).round(2).values}, columns=COLS)
@@ -116,11 +124,11 @@ def summarize(lines: pd.DataFrame, gl: pd.DataFrame, staff: bool = False) -> dic
     d["fy"] = d["date"].dt.year + (d["date"].dt.month >= 7).astype(int)
     last12 = newest - (NEW_MONTHS - 1)
     rows = []
-    for name, g in d.groupby("provider", sort=False):
+    for (what, name), g in d.groupby(["type", "provider"], sort=False):
         monthly = g.groupby("m")["amount"].sum().sort_index()
         paid = monthly[monthly > 0.005]
         start = g["m"].min()
-        row = {"provider": name, "identified": bool(g["identified"].all()), "own": name == OWN,
+        row = {"type": what, "provider": name, "identified": bool(g["identified"].all()), "own": name == OWN,
                "lines": int(len(g)), "charged": round(float(g.loc[g["amount"] > 0, "amount"].sum()), 2),
                "credits": round(float(g.loc[g["amount"] < 0, "amount"].sum()), 2), "total": round(float(g["amount"].sum()), 2),
                "last12": round(float(g.loc[g["m"] >= last12, "amount"].sum()), 2),
@@ -135,8 +143,14 @@ def summarize(lines: pd.DataFrame, gl: pd.DataFrame, staff: bool = False) -> dic
                               "line": "" if r.line == "Journal Import Created" else r.line, "amount": round(float(r.amount), 2)}
                              for r in g.sort_values("date", ascending=False, kind="stable").itertuples()]
         rows.append(row)
-    rows.sort(key=lambda r: (r["own"], -r["last12"], -r["total"]))
     fys = sorted({fy for r in rows for fy in r["by_fy"]})
-    return {"providers": rows, "fys": fys, "by_fy": {fy: round(sum(r["by_fy"].get(fy, 0) for r in rows), 2) for fy in fys},
+    types = []
+    for t in dict.fromkeys(r["type"] for r in rows):
+        mine = [r for r in rows if r["type"] == t]
+        types.append({"type": t, "last12": round(sum(r["last12"] for r in mine), 2), "total": round(sum(r["total"] for r in mine), 2)})
+    types.sort(key=lambda t: (t["type"] == "Corrections", -t["last12"], -t["total"]))
+    place = {t["type"]: i for i, t in enumerate(types)}
+    rows.sort(key=lambda r: (place[r["type"]], -r["last12"], -r["total"]))
+    return {"providers": rows, "types": types, "fys": fys, "by_fy": {fy: round(sum(r["by_fy"].get(fy, 0) for r in rows), 2) for fy in fys},
             "total": round(sum(r["total"] for r in rows), 2), "last12": round(sum(r["last12"] for r in rows), 2),
             "last12_from": str(last12), "last12_to": str(newest), "staff": staff}

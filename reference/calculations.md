@@ -65,6 +65,7 @@ A ledger line counts when it is a non-personnel expense and any of these is true
 
 The sender is named from the journal text with the `campus_providers` rules, after the core's own `campus_charge_providers`.
 PPMS bills from another core take that core's PPMS name. Anything else is "Not identified", with the journal's own words.
+The type (computing, shipping, courses and so on) comes from the `campus_charge_types` rules, after the core's own.
 - *New*: first charge in the last 12 months of the ledger. Not shown when the charge goes back to the ledger's first month.
 - *Regular*: billed in 4 or more of the last 12 months.
 - *Up N%*: the last three monthly bills are within 5% of each other and their median is more than 5% above the median of up

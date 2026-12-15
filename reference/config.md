@@ -17,6 +17,7 @@
 | `submissions` | Only with a CoreOmics export, for cost and revenue per sample. `other_services`: PPMS services whose samples never come through CoreOmics (text found in the service name). `cost_share`: share of expenses belonging to submitted-sample work, 0 to 1; `null` = its share of PPMS revenue | `{other_services: [], cost_share: null}` |
 | `purchase_categories` | Your own categories for the order lines in the PO spend report; see below | `[]` (the campus purchase categories) |
 | `campus_charge_providers` | Names for internal charges shown as "Not identified"; same `{name, match}` rules, searched in the journal text | `[]` |
+| `campus_charge_types` | Your own types for internal charges, checked before the built-in ones; same rules | `[]` |
 | `assessment_note` | Your own sentence for the assessment panel; `null` keeps the neutral default | `null` |
 | `coa_overrides` | Override any key of `reference/ucd-chart-of-accounts.yaml` | `{}` |
 

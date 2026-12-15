@@ -127,7 +127,7 @@ given to one submission only, the closest in time.
 CAMPUS = """
 ## Charges from other campus units: `internal/data/campus_charges.csv`
 
-One row per ledger line another UC Davis unit charged to the core: `provider`, `identified`, `date`, `fund`, `account`,
+One row per ledger line another UC Davis unit charged to the core: `type` (what it was for), `provider`, `identified`, `date`, `fund`, `account`,
 `journal`, `line`, `source`, `amount` (a charge is positive, a credit negative). These lines are also in `internal/data/ledger.csv`, so
 never add the two files together. Most are in the group "Campus Services (UC Davis)"; a few, such as card processing
 fees and cloud computing, sit in other expense groups. Where `identified` is false, say the sender is unknown and quote the

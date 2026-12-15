@@ -64,6 +64,19 @@ def test_the_cores_own_names_win(tmp_path):
     assert list(p) == ["Glass Shop"]
 
 
+def test_every_charge_gets_a_type_even_when_the_sender_is_unknown(cfg):
+    gl = ledger(cfg, [
+        {"account": "770003", "date": "2025-03-01", "amount": 10, "name": "PPMS18-HPCCore-1"},
+        {"account": "770003", "date": "2025-03-02", "amount": 20, "name": "Request 1", "line": "INCORRECT CHARGE. REF: ORDER 5"},
+        {"account": "770011", "date": "2025-03-03", "amount": 30, "name": "ZZ_WKSHP_0303"},
+        {"account": "770002", "date": "2025-03-04", "amount": 40, "name": "QQQ"}])
+    d = C.find(gl, cfg)
+    assert list(d["type"]) == ["Computing and data", "Refunds of our own bills", "Courses and workshops", "Other"]
+    s = C.summarize(d, gl)
+    assert sum(t["total"] for t in s["types"]) == s["total"] == 100
+    assert list(dict.fromkeys(p["type"] for p in s["providers"])) == [t["type"] for t in s["types"]]
+
+
 def test_a_bad_rule_names_the_setting(tmp_path):
     f = tmp_path / "core-config.yaml"
     f.write_text('core_name: "T"\nfunds:\n  "12100": {label: R, role: operating}\ncampus_charge_providers: "HPC"\n')

@@ -35,6 +35,7 @@ class Config:
     submissions: dict = field(default_factory=lambda: {"other_services": [], "cost_share": None})
     purchase_categories: list = field(default_factory=list)  # [{"name": ..., "match": search text}], first match wins
     campus_charge_providers: list = field(default_factory=list)  # same rules: names for internal charges from campus units
+    campus_charge_types: list = field(default_factory=list)  # same rules: what an internal charge is for
 
 
 def load_coa(overrides: dict | None = None) -> dict:
@@ -125,6 +126,7 @@ def load_config(path) -> Config:
         submissions=_submissions(raw.get("submissions")),
         purchase_categories=_rules(raw.get("purchase_categories")),
         campus_charge_providers=_rules(raw.get("campus_charge_providers"), "campus_charge_providers"),
+        campus_charge_types=_rules(raw.get("campus_charge_types"), "campus_charge_types"),
         publications=_pub_settings(raw.get("publications"), name),
     )
 
@@ -169,6 +171,9 @@ purchase_categories: []
 # Names for internal charges the dashboard lists as "Not identified" (section: Charges from other campus units).
 # Same rules as above, searched in the journal text. Example: - {{name: "Glass Shop", match: "glsshp"}}
 campus_charge_providers: []
+
+# Your own types for internal charges, checked before the built-in ones (computing, shipping, courses and so on).
+campus_charge_types: []
 
 assessment_note: null
 

@@ -43,4 +43,17 @@ campus_providers:
   - {name: "AggiePrint", match: "aggieprint"}
   - {name: "Poster printing", match: "poster"}
   - {name: "Biomedical Engineering (TEAM, Tech Foundry)", match: '"bme team" OR bmetechfoundry'}
+# What each internal charge is for. Searched in the sender's name, journal text and account name; first match wins. A core
+# puts its own ahead of these with campus_charge_types in core-config.yaml. Anything unmatched is "Other".
+campus_charge_types:
+  - {name: "Refunds of our own bills", match: '"incorrect charge"'}
+  - {name: "Computing and data", match: 'computing OR "pg farm" OR azure OR iet000d OR "it services"'}
+  - {name: "Shipping and mail", match: 'aggielogistics OR aggieship OR "mail and shipping"'}
+  - {name: "Card processing fees", match: 'touchnet OR "credit card fees"'}
+  - {name: "Courses and workshops", match: "course OR workshop OR wkshp"}
+  - {name: "Printing and posters", match: "aggieprint OR poster"}
+  - {name: "Fabrication and engineering", match: '"biomedical engineering"'}
+  - {name: "Vehicles and transport", match: 'fleet OR "transportation recharges"'}
+  - {name: "Supplies", match: '"materials and supplies"'}
+  - {name: "Services from other cores and labs", match: '"lab support services" OR "campus core"'}
 uc_domains: [ucdavis.edu, berkeley.edu, ucsf.edu, ucla.edu, uci.edu, ucsd.edu, ucsb.edu, ucsc.edu, ucr.edu, ucmerced.edu, ucop.edu, ucanr.edu, lbl.gov, llnl.gov]
