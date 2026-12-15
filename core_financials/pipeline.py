@@ -116,7 +116,7 @@ def run_build(folder, out=None) -> dict:
                         "reason": f"{cfg.paid_staff} paid staff: its yearly personnel totals would reveal "
                                   "individual pay"})
     for staff, name in editions:
-        outputs.append(write_dashboard(build_dashboard_data(fin, use, ag, checks, cfg, staff), cfg, out / name))
+        outputs.append(write_dashboard(build_dashboard_data(fin, use, ag, checks, cfg, staff, gl=gl), cfg, out / name))
     from .agent_file import write_agent_files
     outputs += write_agent_files(out, cfg, gl, orders, aff, fin,
                                  build_dashboard_data(fin, use, ag, checks, cfg, False), skipped, subs=subs, per=per,

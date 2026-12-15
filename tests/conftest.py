@@ -161,3 +161,50 @@ def sample():
     use = usership.compute_usership(orders, aff)
     return {"cfg": c, "gl": gl, "orders": orders, "aff": aff, "po": po, "balances": balances,
             "glide": aggie.load_glide(files), "fin": fin, "use": use, "files": files}
+
+
+# ---- a 20,000-line ledger made up on the spot, for size and speed tests (never written to the repo)
+def synthetic_ledger(cfg, n):
+    import random
+    from core_financials.gl import COLUMNS, classify
+    rng = random.Random(11)
+    accts = [("522400", 0.30), ("522401", 0.1), ("530102", 0.1), ("532302", 0.05), ("540100", 0.1), ("500100", 0.1),
+             ("508000", 0.05), ("410000", 0.1), ("775000", 0.1)]
+    days = pd.date_range("2022-07-01", "2026-09-28")
+    rows = []
+    for i in range(n):
+        a = rng.choices([x for x, _ in accts], [w for _, w in accts])[0]
+        sign = -1 if a in ("410000", "775000") else 1
+        rows.append({"fund": rng.choice(["12100", "12100", "12100", "13U00"]), "fund_desc": "", "account": a,
+                     "account_desc": f"Account {a} description", "journal_category": rng.choice(["Payables", "Receivables"]),
+                     "journal_name": f"Journal {i} {rng.randint(0, 10**8)}", "journal_source": rng.choice(["Payables", "Spreadsheet"]),
+                     "period": "", "date": days[rng.randrange(len(days))], "amount": round(sign * rng.uniform(5, 4000), 2),
+                     "supplier": f"Supplier number {rng.randint(1, 400)} Scientific Ltd" if a.startswith("5") else "",
+                     "line_desc": f"Invoice line {i} for item {rng.randint(1, 9999)}", "project": rng.choice(["AR1", "AR2"]),
+                     "source_file": "t", "layout": "page"})
+    return classify(pd.DataFrame(rows, columns=COLUMNS), cfg)
+
+
+@pytest.fixture(scope="session")
+def big(cfg_module, tmp_path_factory):
+    from core_financials import finance as F
+    from core_financials.dashboard import build_dashboard_data, write_dashboard
+    gl = synthetic_ledger(cfg_module, 20000)
+    fin = F.compute_finance(gl, cfg_module, None)
+    out = tmp_path_factory.mktemp("big")
+    paths = {}
+    for staff in (False, True):
+        d = build_dashboard_data(fin, None, {}, [], cfg_module, staff=staff, gl=gl)
+        paths[staff] = write_dashboard(d, cfg_module, out / f"big{int(staff)}.html")
+    return gl, paths
+
+
+@pytest.fixture(scope="session")
+def cfg_module(tmp_path_factory):
+    from core_financials.config import load_config
+    p = tmp_path_factory.mktemp("cfg") / "core-config.yaml"
+    p.write_text('core_name: "Test Core"\nshort_name: "Test Core"\nfinancial_department: "XTST001"\n'
+                 'funds:\n  "12100": {label: Revenue, role: operating}\n  "13U00": {label: General, role: general}\n')
+    return load_config(p)
+
+

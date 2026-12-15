@@ -8,10 +8,13 @@ from datetime import date
 from pathlib import Path
 
 from . import SKILL_ROOT, __version__
+from .explorer import build_explorer
 
 TEMPLATE = SKILL_ROOT / "assets" / "dashboard_template.html"
 VENDOR = [SKILL_ROOT / "assets" / "vendor" / n for n in
           ("chart.umd.min.js", "chartjs-chart-treemap.min.js", "chartjs-chart-sankey.min.js")]
+EXPLORER_JS = SKILL_ROOT / "assets" / "explorer.js"         # pure logic: periods, pivots, search, CSV (tested in Node)
+EXPLORER_UI = SKILL_ROOT / "assets" / "explorer_ui.js"      # the page sections that use it
 
 MISSING = {
     "gl": "Add the GL Transaction Listing to see income, expenses, the campus assessment and the money flow.",
@@ -47,7 +50,8 @@ def _redact_fin(fin: dict, cfg) -> dict:
     return fin
 
 
-def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool) -> dict:
+def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool, gl=None) -> dict:
+    """Everything the page shows. Pass `gl` (the classified ledger) to add the explorer's line data."""
     aggie = copy.deepcopy(aggie or {})
     use = copy.deepcopy(use) if use else None
     if staff and fin:
@@ -76,7 +80,9 @@ def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool) -> dic
         missing["glide"] = MISSING["glide"]
     if not use:
         missing["ppms"] = MISSING["ppms"]
+    explorer = build_explorer(gl, cfg, fin, staff) if gl is not None and fin else None
     return {
+        "explorer": explorer,
         "meta": {"core_name": cfg.core_name, "short_name": cfg.short_name, "generated": date.today().isoformat(),
                  "staff": staff, "version": __version__, "brand": cfg.brand,
                  "assessment_note": cfg.assessment_note,
@@ -99,8 +105,20 @@ def _vendor_js() -> str:
 
 
 def _json(obj) -> str:
+    """JSON for inside a <script>. Every '<' is escaped so ledger text such as '</script>' or '<!--' can never end
+    or confuse the script block."""
     s = json.dumps(obj, default=str, separators=(",", ":"))
-    return s.replace("</", "<\\/")
+    return s.replace("<", "\\u003c")
+
+
+def _page_data(data: dict) -> dict:
+    """The data embedded in the page. The explorer holds every ledger line once, so the per-account copies of
+    the same lines are dropped and the account pop-up reads them from the explorer."""
+    if not data.get("explorer") or not data.get("fin"):
+        return data
+    data = {**data, "fin": {**data["fin"]}}
+    data["fin"]["account_details"] = {a: {**d, "transactions": []} for a, d in data["fin"]["account_details"].items()}
+    return data
 
 
 def write_dashboard(data: dict, cfg, out_path) -> Path:
@@ -108,7 +126,9 @@ def write_dashboard(data: dict, cfg, out_path) -> Path:
     title = f"{cfg.core_name} — Financial Dashboard" + (" (Staff Edition)" if data["meta"]["staff"] else "")
     html = html.replace("__TITLE__", title.replace("<", "&lt;"))
     html = html.replace("<!--__VENDOR__-->", _vendor_js())
-    html = html.replace("/*__DATA__*/", f"const DATA = {_json(data)};\n")
+    html = html.replace("<!--__EXPLORER__-->", f"<script>\n{EXPLORER_JS.read_text(encoding='utf-8')}\n</script>")
+    html = html.replace("/*__EXPLORER_UI__*/", EXPLORER_UI.read_text(encoding="utf-8"))
+    html = html.replace("/*__DATA__*/", f"const DATA = {_json(_page_data(data))};\n")
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")

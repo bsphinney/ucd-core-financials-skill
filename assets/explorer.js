@@ -1,0 +1,581 @@
+/* The logic behind the dashboard's explorer: periods, fiscal years, pivots, search, statements, CSV, notes.
+ *
+ * Pure functions on plain data. Nothing here touches the page, the network or localStorage, so the same
+ * file runs in the dashboard and in Node (tests/js/explorer.test.js). The page code that draws it is
+ * assets/explorer_ui.js. Dates are ISO text ("2026-03-09"), compared as text.
+ *
+ * A "line" is one ledger line as decode() builds it:
+ *   {i, date, ym, fy, agg, fund, account, desc, role, category, source, jcat, supplier, project, journal, ldesc,
+ *    amount, cycle}
+ * `amount` is as posted: debit (cost) positive, credit (income) negative. `role` is the repo's own
+ * classification (income, expense, assessment, contra, carryforward, other), carried over from Python.
+ * `agg` marks the staff edition's yearly personnel totals (see core_financials/explorer.py): they have no
+ * date, belong to one fiscal year and to every fund together.
+ */
+const Explorer = (function () {
+"use strict";
+
+/* ---------- dates and fiscal years (UC fiscal year: 1 July to 30 June, named for the year it ends) ---------- */
+const pad = (n, w = 2) => String(n).padStart(w, "0");
+const iso = (y, m, d) => `${pad(y, 4)}-${pad(m)}-${pad(d)}`;
+const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function parseISO(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
+  if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3];
+  return mo >= 1 && mo <= 12 && d >= 1 && d <= daysIn(y, mo) ? { y, m: mo, d } : null;
+}
+function addMonths(s, n) {
+  const p = parseISO(s);
+  const t = p.y * 12 + (p.m - 1) + n, y = Math.floor(t / 12), m = (t % 12 + 12) % 12 + 1;
+  return iso(y, m, Math.min(p.d, daysIn(y, m)));
+}
+function monthStart(s) { return s.slice(0, 8) + "01"; }
+function monthEnd(s) { const p = parseISO(s); return iso(p.y, p.m, daysIn(p.y, p.m)); }
+function isMonthEnd(s) { return s === monthEnd(s); }
+function fiscalYear(s) { const p = parseISO(s); return p.m >= 7 ? p.y + 1 : p.y; }
+const fyStart = fy => iso(fy - 1, 7, 1);
+const fyEnd = fy => iso(fy, 6, 30);
+function fiscalQuarter(s) { const p = parseISO(s); return { fy: fiscalYear(s), q: Math.floor(((p.m + 5) % 12) / 3) + 1 }; }
+function monthLabel(ym) { return `${MONTH_NAMES[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`; }
+
+/** The same dates one year back. A period ending on a month's last day ends on that month's last day a year back. */
+function shiftYear(s, n) {
+  const p = parseISO(s);
+  const y = p.y + n;
+  return isMonthEnd(s) ? iso(y, p.m, daysIn(y, p.m)) : iso(y, p.m, Math.min(p.d, daysIn(y, p.m)));
+}
+function yearEarlier(from, to) { return { from: shiftYear(from, -1), to: shiftYear(to, -1) }; }
+
+/** coverage: {fiscal year: months with ledger data}. A year with fewer than 12 is partial. */
+function isPartialFy(fy, coverage) { return !((coverage || {})[fy] >= 12); }
+function fyLabel(fy, coverage) { return "FY" + fy + (isPartialFy(fy, coverage) ? " (partial)" : ""); }
+
+function fiscalYearsIn(from, to) {
+  const out = [];
+  for (let fy = fiscalYear(from); fy <= fiscalYear(to); fy++) out.push(fy);
+  return out;
+}
+
+/** One line of warning when the period touches both partial and full fiscal years; else null. */
+function partialWarning(from, to, coverage) {
+  if (!parseISO(from) || !parseISO(to) || from > to) return null;
+  const fys = fiscalYearsIn(from, to);
+  const partial = fys.filter(f => isPartialFy(f, coverage)), full = fys.filter(f => !isPartialFy(f, coverage));
+  if (!partial.length || !full.length) return null;
+  const names = l => l.map(f => "FY" + f).join(", ");
+  return `This period mixes partial fiscal years (${names(partial)}) with full ones (${names(full)}): compare full years only.`;
+}
+
+/** The one-click periods, measured from the end of the ledger (not today's date). */
+function presetPeriods(dataMin, dataMax, coverage) {
+  const out = [];
+  const lm = monthStart(dataMax);
+  out.push({ id: "latest", label: "Latest month", from: lm, to: monthEnd(dataMax) });
+  const pm = addMonths(lm, -1);
+  out.push({ id: "previous", label: "Month before", from: pm, to: monthEnd(pm) });
+  const fy = fiscalYear(dataMax);
+  out.push({ id: "fytd", label: "Fiscal year to date", from: fyStart(fy), to: dataMax });
+  out.push({ id: "lastfy", label: "Last fiscal year", from: fyStart(fy - 1), to: fyEnd(fy - 1) });
+  out.push({ id: "last12", label: "Last 12 months", from: addMonths(lm, -11), to: monthEnd(dataMax) });
+  out.push({ id: "all", label: "All time", from: dataMin, to: dataMax });
+  for (const f of fiscalYearsIn(dataMin, dataMax)) {
+    out.push({ id: "fy" + f, label: fyLabel(f, coverage), from: fyStart(f), to: fyEnd(f) });
+  }
+  return out;
+}
+
+/* ---------- decoding the packed lines ---------- */
+function decode(pack) {
+  const ix = {};
+  pack.cols.forEach((c, i) => { ix[c] = i; });
+  const dict = pack.dict || {}, accounts = pack.accounts, funds = pack.funds;
+  const at = (name, i) => (dict[name] ? dict[name][i] : "") || "";
+  const lines = new Array(pack.rows.length);
+  for (let n = 0; n < pack.rows.length; n++) {
+    const r = pack.rows[n], a = accounts[r[ix.account]], total = r[ix.fy_total] || 0, date = r[ix.date] || "";
+    lines[n] = {
+      i: n, date, ym: date.slice(0, 7), fy: total || fiscalYear(date), agg: total > 0,
+      fund: total ? "" : funds[r[ix.fund]], account: a[0], desc: a[1], role: a[2], category: a[3],
+      source: at("source", r[ix.source]), jcat: at("jcat", r[ix.jcat]), supplier: at("supplier", r[ix.supplier]),
+      project: at("project", r[ix.project]), journal: at("journal", r[ix.journal]), ldesc: at("desc", r[ix.desc]),
+      amount: r[ix.amount], cycle: at("cycle", r[ix.cycle]),
+    };
+  }
+  return lines;
+}
+
+/* ---------- stable keys for notes ---------- */
+function hash53(str) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+/** Key from a line's own content, never its row number, so a rebuilt dashboard finds the same note. */
+function lineContent(l) {
+  return [l.date || "FY" + l.fy, l.fund, l.account, l.journal, l.ldesc, l.supplier, l.amount.toFixed(2)].join("|");
+}
+/** Sets l.key on every line. Identical lines get .1, .2 ... in the order they appear. */
+function assignKeys(lines) {
+  const seen = new Map();
+  for (const l of lines) {
+    const c = lineContent(l), n = seen.get(c) || 0;
+    seen.set(c, n + 1);
+    l.key = hash53(c).toString(36) + (n ? "." + n : "");
+  }
+  return lines;
+}
+
+/* ---------- choosing lines ---------- */
+const SIGNS = { in: a => a < 0, out: a => a > 0 };
+
+/** Does a yearly-total line belong to [from, to]? Only if the period covers its whole fiscal year (within the ledger). */
+function aggInPeriod(l, f) {
+  return f.from <= (fyStart(l.fy) > f.dataMin ? fyStart(l.fy) : f.dataMin)
+    && f.to >= (fyEnd(l.fy) < f.dataMax ? fyEnd(l.fy) : f.dataMax);
+}
+
+/**
+ * f: {from, to, funds: [codes] | null, nFunds, roles: "all"|"expense"|"income", dataMin, dataMax,
+ *     month, category, sign: "in"|"out", excludeAgg}
+ * Returns {lines, aggExcluded}: yearly-total lines the period or fund choice cannot honestly include.
+ */
+function selectLines(lines, f) {
+  const allFunds = !f.funds || f.funds.length >= f.nFunds;
+  const fundSet = allFunds ? null : new Set(f.funds);
+  const signOk = f.sign ? SIGNS[f.sign] : null;
+  const out = [];
+  let aggExcluded = 0;
+  for (const l of lines) {
+    if (f.roles === "expense" && l.role !== "expense") continue;
+    if (f.roles === "income" && l.role !== "income") continue;
+    if (f.category && l.category !== f.category) continue;
+    if (signOk && !signOk(l.amount)) continue;
+    if (l.agg) {
+      if (f.excludeAgg || f.month) continue;
+      if (!allFunds || !aggInPeriod(l, f)) {
+        if (fyStart(l.fy) <= f.to && fyEnd(l.fy) >= f.from) aggExcluded++;   // only a total that overlaps the period is worth a note
+        continue;
+      }
+      out.push(l);
+      continue;
+    }
+    if (l.date < f.from || l.date > f.to) continue;
+    if (fundSet && !fundSet.has(l.fund)) continue;
+    if (f.month && l.ym !== f.month) continue;
+    out.push(l);
+  }
+  return { lines: out, aggExcluded };
+}
+
+/* ---------- measures ---------- */
+const MEASURES = [
+  { id: "opcost", label: "Operating costs, net of credits", money: true },
+  { id: "out", label: "Money out (gross outgoing lines)", money: true },
+  { id: "in", label: "Money in (gross incoming lines)", money: true },
+  { id: "net", label: "Net (money in minus money out)", money: true },
+  { id: "count", label: "Number of lines", money: false },
+];
+/* Money in and out leave out the carry-forward account: it is last year's balance brought forward, not activity. */
+function lineValue(l, measure) {
+  switch (measure) {
+    case "opcost": return l.role === "expense" ? l.amount : 0;
+    case "out": return l.role !== "carryforward" && l.amount > 0 ? l.amount : 0;
+    case "in": return l.role !== "carryforward" && l.amount < 0 ? -l.amount : 0;
+    case "net": return l.role !== "carryforward" ? -l.amount : 0;
+    case "count": return 1;
+    default: throw new Error("unknown measure " + measure);
+  }
+}
+
+/* ---------- grouping ---------- */
+const DIMENSIONS = [
+  { id: "category", label: "Category" },
+  { id: "account", label: "Account" },
+  { id: "vendor", label: "Vendor, supplier or payer" },
+  { id: "fund", label: "Fund" },
+  { id: "source", label: "Journal source" },
+  { id: "cycle", label: "Pay cycle (payroll lines only)" },
+  { id: "project", label: "Project" },
+  { id: "month", label: "Month" },
+  { id: "fy", label: "Fiscal year" },
+  { id: "quarter", label: "Fiscal quarter" },
+];
+const TIME_DIMS = new Set(["month", "fy", "quarter"]);
+const SPLITS = [
+  { id: "none", label: "None" }, { id: "fy", label: "Fiscal year" }, { id: "month", label: "Month" },
+  { id: "quarter", label: "Fiscal quarter" }, { id: "yoy", label: "This period vs the same period a year earlier" },
+];
+const NO_VENDOR = "(no supplier named in the export)";
+const WHOLE_YEAR = "Whole-year totals (no month)";
+
+/** {key, label} of a line on one dimension, or null when the line has no place on it. ctx: {coverage, renames, fundLabels, cycleLabels}. */
+function dimInfo(l, dim, ctx) {
+  ctx = ctx || {};
+  switch (dim) {
+    case "category": return { key: l.category, label: l.category };
+    case "account": return { key: l.account + " " + l.desc, label: l.account ? `${l.account} ${l.desc}` : l.desc };
+    case "vendor": {
+      const name = l.supplier ? ((ctx.renames || {})[l.supplier] || l.supplier) : NO_VENDOR;
+      return { key: name, label: name };
+    }
+    case "fund": return l.agg ? { key: "~", label: "(all funds)" }
+      : { key: l.fund, label: ((ctx.fundLabels || {})[l.fund]) || l.fund };
+    case "source": return { key: l.source || "~", label: l.source || "(none)" };
+    case "cycle": return l.cycle ? { key: l.cycle, label: ((ctx.cycleLabels || {})[l.cycle]) || l.cycle } : null;
+    case "project": return { key: l.project || "~", label: l.project || "(none)" };
+    case "month": return l.agg ? { key: "~", label: WHOLE_YEAR } : { key: l.ym, label: monthLabel(l.ym) };
+    case "fy": return { key: pad(l.fy, 4), label: fyLabel(l.fy, ctx.coverage) };
+    case "quarter": {
+      if (l.agg) return { key: "~", label: WHOLE_YEAR };
+      const q = fiscalQuarter(l.date);
+      return { key: pad(q.fy, 4) + "Q" + q.q, label: `FY${q.fy} Q${q.q}` };
+    }
+    default: throw new Error("unknown dimension " + dim);
+  }
+}
+
+function compareValues(a, b) {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+}
+
+/**
+ * Pivot table. `lines` are already narrowed to the funds and line types wanted but NOT to the period.
+ * opts: {dim, split, measure, percentOnly, from, to, filter: selectLines' options minus from/to, ctx}
+ * With percentOnly the result holds shares only: no dollar value and no list of lines to drill into.
+ * Result: {columns, rows: [{key, label, cells, total, share, members?}], totals: {cells, total},
+ *          percentOnly, measure, money, notes}
+ */
+function pivot(lines, opts) {
+  const { dim, split = "none", measure, percentOnly = false, ctx = {} } = opts;
+  const notes = [];
+  const periods = [{ id: "cur", from: opts.from, to: opts.to }];
+  if (split === "yoy") {
+    const prev = yearEarlier(opts.from, opts.to);
+    periods.push({ id: "prev", from: prev.from, to: prev.to });
+    const dm = opts.filter.dataMin;
+    if (prev.to < dm) notes.push("The ledger has nothing from the year-earlier period, so there is nothing to compare with.");
+    else if (prev.from < dm) notes.push("The year-earlier period starts before the ledger does, so its figures are partial.");
+  }
+  const sel = periods.map(p => selectLines(lines, { ...opts.filter, from: p.from, to: p.to }));
+  const aggExcluded = sel[0].aggExcluded;
+  if (aggExcluded) notes.push("Yearly personnel totals are left out: this period or fund choice does not cover whole fiscal years for all funds.");
+
+  // columns
+  let columns;
+  const colIndex = new Map();
+  if (split === "none") columns = [{ key: "all", label: "Selected period" }];
+  else if (split === "yoy") columns = [{ key: "cur", label: `${opts.from} to ${opts.to}` },
+    { key: "prev", label: `${periods[1].from} to ${periods[1].to}` }];
+  else {
+    const seen = new Map();
+    for (const l of sel[0].lines) { const d = dimInfo(l, split, ctx); if (d && !seen.has(d.key)) seen.set(d.key, d.label); }
+    columns = [...seen.keys()].sort().map(k => ({ key: k, label: seen.get(k) }));
+  }
+  columns.forEach((c, i) => colIndex.set(c.key, i));
+  const nCols = columns.length;
+
+  // rows
+  const rowMap = new Map();
+  let skipped = 0;
+  sel.forEach((s, pi) => {
+    for (const l of s.lines) {
+      const d = dimInfo(l, dim, ctx);
+      if (!d) { if (pi === 0) skipped++; continue; }
+      let col = 0;
+      if (split === "yoy") col = pi;
+      else if (split !== "none") { const c = dimInfo(l, split, ctx); col = colIndex.get(c.key); }
+      let row = rowMap.get(d.key);
+      if (!row) { row = { key: d.key, label: d.label, vals: new Array(nCols).fill(0), members: [] }; rowMap.set(d.key, row); }
+      row.vals[col] += lineValue(l, measure);
+      if (pi === 0 && !percentOnly) row.members.push(l.i);
+    }
+  });
+  if (skipped && dim === "cycle") notes.push("Only payroll lines have a pay cycle; other lines are left out of this table.");
+
+  const money = (MEASURES.find(m => m.id === measure) || {}).money;
+  const rawRows = [...rowMap.values()].filter(r => r.vals.some(v => Math.abs(v) > 0.004));
+  const colTotals = new Array(nCols).fill(0);
+  for (const r of rawRows) r.vals.forEach((v, j) => { colTotals[j] += v; });
+  const rowTotal = r => (split === "yoy" ? r.vals[0] : r.vals.reduce((a, b) => a + b, 0));
+  const grand = split === "yoy" ? colTotals[0] : colTotals.reduce((a, b) => a + b, 0);
+
+  // columns for yoy get change and change %, which are computed, not summed
+  if (split === "yoy") {
+    columns.push({ key: "change", label: percentOnly ? "Change (percentage points)" : "Change", computed: true });
+    if (!percentOnly) columns.push({ key: "changepct", label: "Change %", computed: true, pct: true });
+  }
+  const shareOf = (v, tot) => (Math.abs(tot) > 0.004 ? v / tot : null);
+  const rows = rawRows.map(r => {
+    let cells = percentOnly ? r.vals.map((v, j) => shareOf(v, colTotals[j])) : r.vals.slice();
+    if (split === "yoy") {
+      const cur = cells[0], prev = cells[1];
+      const change = cur == null || prev == null ? null : cur - prev;
+      cells = percentOnly ? [cur, prev, change] : [cur, prev, change, Math.abs(prev) > 0.004 ? change / Math.abs(prev) : null];
+    }
+    const out = { key: r.key, label: r.label, cells, total: percentOnly ? shareOf(rowTotal(r), grand) : rowTotal(r),
+      share: shareOf(rowTotal(r), grand) };
+    if (!percentOnly) out.members = r.members;
+    return out;
+  });
+  let tcells = percentOnly ? colTotals.map(t => (Math.abs(t) > 0.004 ? 1 : null)) : colTotals.slice();
+  if (split === "yoy") {
+    tcells = percentOnly ? [tcells[0], tcells[1], tcells[0] == null || tcells[1] == null ? null : tcells[0] - tcells[1]]
+      : [tcells[0], tcells[1], tcells[0] - tcells[1], Math.abs(tcells[1]) > 0.004 ? (tcells[0] - tcells[1]) / Math.abs(tcells[1]) : null];
+  }
+  const result = { columns, rows, totals: { cells: tcells, total: percentOnly ? (Math.abs(grand) > 0.004 ? 1 : null) : grand },
+    percentOnly, measure, money, split, dim, notes, showTotal: split !== "yoy" && split !== "none",
+    showShare: !percentOnly && split !== "yoy" };
+  return sortPivot(result, null, TIME_DIMS.has(dim));
+}
+
+/** sort: {col: "label" | "total" | "share" | column index, dir: 1 | -1}. null = chronological for time, else largest first. */
+function sortPivot(result, sort, timeOrder) {
+  const rows = result.rows.slice();
+  if (!sort) {
+    if (timeOrder === undefined) timeOrder = TIME_DIMS.has(result.dim);
+    rows.sort(timeOrder ? (a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0) : (a, b) => compareValues(Math.abs(b.total == null ? 0 : b.total), Math.abs(a.total == null ? 0 : a.total)) || compareValues(a.label, b.label));
+  } else {
+    const get = r => (sort.col === "label" ? r.label : sort.col === "total" ? r.total : sort.col === "share" ? r.share : r.cells[sort.col]);
+    rows.sort((a, b) => sort.col === "label" ? sort.dir * compareValues(get(a), get(b)) : (compareValues(get(a), get(b)) * sort.dir || compareValues(a.label, b.label)));
+    // empty cells always sink to the bottom, whichever way the column is sorted
+    if (sort.col !== "label") rows.sort((a, b) => (get(a) == null) - (get(b) == null));
+  }
+  return { ...result, rows };
+}
+
+/* ---------- statement ---------- */
+function monthsPresent(lines) {
+  const s = new Set();
+  for (const l of lines) if (!l.agg && l.role !== "carryforward") s.add(l.ym);
+  return s;
+}
+
+/**
+ * Opening and closing balance for a period, only when the data can honestly give them. Returns
+ * {opening, closing} or {why}. fyOpening: {fiscal year: opening balance} from the Department P&L (core_financials/finance.py),
+ * which is a balance for all the core's funds together.
+ */
+function balances(allLines, period, ctx) {
+  const { from, to, allFunds, fyOpening, dataMax, yearTotals } = ctx;
+  if (!allFunds) return { why: "Balances are known for all the core's funds together, so choose all funds to see them." };
+  const fy = fiscalYear(from);
+  const open = (fyOpening || {})[fy];
+  if (open == null) return { why: "The ledger alone cannot give an opening balance. Add the Department P&L (Balances tab) and make sure the ledger has every month of the fiscal year, and this view will show opening and closing balances." };
+  const asOf = to < dataMax ? to : dataMax;   // a period running past the end of the ledger closes where the ledger ends
+  const present = monthsPresent(allLines);
+  for (let m = fyStart(fy).slice(0, 7); m <= asOf.slice(0, 7); m = addMonths(m + "-01", 1).slice(0, 7)) {
+    if (!present.has(m)) return { why: `The ledger has no lines for ${monthLabel(m)}, so a balance cannot be worked out across it.` };
+  }
+  if (allLines.some(l => l.role === "other" && !l.agg && l.date >= fyStart(fy) && l.date <= asOf)) {
+    return { why: "Some lines in this stretch are on accounts outside revenue and expense, and their effect on the balance is not known." };
+  }
+  if (yearTotals) {
+    const wholeYears = from <= fyStart(fy) && to >= (fyEnd(fiscalYear(to)) < dataMax ? fyEnd(fiscalYear(to)) : dataMax);
+    if (!wholeYears) return { why: "In this edition personnel is shown as yearly totals, so a balance part-way through a year cannot be worked out. Choose a whole fiscal year to see it." };
+  }
+  let before = 0;
+  for (const l of allLines) {
+    if (l.agg || l.role === "carryforward") continue;
+    if (l.date >= fyStart(fy) && l.date < from) before -= l.amount;
+  }
+  let net = 0;
+  for (const l of period) if (l.role !== "carryforward") net -= l.amount;
+  return { opening: open + before, closing: open + before + net, asOf };
+}
+
+/**
+ * Statement of the period: money in, money out, net, a table by month, and where it came from and went by category.
+ * ctx: {filter (selectLines options), allLines, allFunds, fyOpening, dataMin, dataMax, yearTotals, ctx (labels)}
+ */
+function statement(lines, opts) {
+  const sel = selectLines(lines, { ...opts.filter, from: opts.from, to: opts.to });
+  const mk = (dim, sign) => {
+    const map = new Map();
+    for (const l of sel.lines) {
+      if (l.role === "carryforward") continue;
+      const v = sign === "in" ? lineValue(l, "in") : lineValue(l, "out");
+      if (!v) continue;
+      const d = dimInfo(l, dim, opts.ctx);
+      const r = map.get(d.key) || { key: d.key, label: d.label, value: 0 };
+      r.value += v;
+      map.set(d.key, r);
+    }
+    return [...map.values()].sort((a, b) => b.value - a.value);
+  };
+  const months = new Map();
+  let tin = 0, tout = 0;
+  for (const l of sel.lines) {
+    if (l.role === "carryforward") continue;
+    const i = lineValue(l, "in"), o = lineValue(l, "out");
+    tin += i; tout += o;
+    const d = dimInfo(l, "month", opts.ctx);
+    const m = months.get(d.key) || { key: d.key, label: d.label, in: 0, out: 0 };
+    m.in += i; m.out += o;
+    months.set(d.key, m);
+  }
+  const monthRows = [...months.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)).map(m => ({ ...m, net: m.in - m.out }));
+  const bal = balances(lines, sel.lines, { from: opts.from, to: opts.to, allFunds: !opts.filter.funds || opts.filter.funds.length >= opts.filter.nFunds,
+    fyOpening: opts.fyOpening, dataMin: opts.filter.dataMin, dataMax: opts.filter.dataMax, yearTotals: opts.yearTotals });
+  return { in: tin, out: tout, net: tin - tout, months: monthRows, came: mk("category", "in"), went: mk("category", "out"),
+    opening: bal.opening == null ? null : bal.opening, closing: bal.closing == null ? null : bal.closing,
+    asOf: bal.asOf || "", balanceWhy: bal.why || "", aggExcluded: sel.aggExcluded };
+}
+
+/* ---------- search and column filters for the transactions grid ---------- */
+/** "all words" "an exact phrase" -excluded -"excluded phrase". Case is ignored; every included term must appear. */
+function parseQuery(text) {
+  const include = [], exclude = [];
+  const re = /(-?)"([^"]*)"?|(\S+)/g;
+  let m;
+  while ((m = re.exec(String(text || "")))) {
+    let term, neg;
+    if (m[3] !== undefined) {
+      neg = m[3][0] === "-" && m[3].length > 1;
+      term = neg ? m[3].slice(1) : m[3];
+    } else { neg = m[1] === "-"; term = m[2]; }
+    term = term.trim().toLowerCase();
+    if (!term || term === "-") continue;
+    (neg ? exclude : include).push(term);
+  }
+  return { include, exclude };
+}
+function matchQuery(q, haystack) {
+  for (const t of q.include) if (haystack.indexOf(t) < 0) return false;
+  for (const t of q.exclude) if (haystack.indexOf(t) >= 0) return false;
+  return true;
+}
+
+const GRID_COLUMNS = [
+  { id: "date", label: "Date" }, { id: "fund", label: "Fund" }, { id: "account", label: "Account" },
+  { id: "desc", label: "Account description" }, { id: "category", label: "Category" },
+  { id: "source", label: "Journal source" }, { id: "jcat", label: "Journal category" }, { id: "supplier", label: "Supplier" }, { id: "journal", label: "Journal" },
+  { id: "ldesc", label: "Line description" }, { id: "project", label: "Project" },
+  { id: "amount", label: "Amount", num: true }, { id: "note", label: "Note" },
+];
+/** What a grid cell shows: ctx {renames, notes: {line key: text}}. */
+function cellText(l, col, ctx) {
+  ctx = ctx || {};
+  switch (col) {
+    case "supplier": return l.supplier ? ((ctx.renames || {})[l.supplier] || l.supplier) : "";
+    case "note": return (ctx.notes || {})[l.key] || "";
+    case "amount": return l.amount.toFixed(2);
+    case "date": return l.date;
+    default: return l[col] == null ? "" : String(l[col]);
+  }
+}
+function haystack(l, cols, ctx) {
+  let s = "";
+  for (const c of cols) s += cellText(l, c, ctx) + "\u0001";
+  return s.toLowerCase();
+}
+/** A column filter box: text means "contains"; on Amount, >100  <=-5  =12.50 compare numbers. */
+function columnMatcher(colId, text) {
+  const t = String(text || "").trim().toLowerCase();
+  if (!t) return null;
+  if (colId === "amount") {
+    const m = /^(>=|<=|>|<|=)?\s*(-?[\d,]*\.?\d+)$/.exec(t);
+    if (m) {
+      const n = parseFloat(m[2].replace(/,/g, "")), op = m[1] || "=";
+      return v => { const a = parseFloat(v); return op === ">" ? a > n : op === "<" ? a < n : op === ">=" ? a >= n : op === "<=" ? a <= n : Math.abs(a - n) < 0.005; };
+    }
+  }
+  return v => String(v).toLowerCase().indexOf(t) >= 0;
+}
+/**
+ * Filter and sort lines for the grid. o: {query, colFilters: {col: text}, cols: visible column ids, sort: {col, dir}, ctx}
+ * Returns the matching lines in order. Yearly-total lines are never listed here: they are not ledger lines.
+ */
+function gridLines(lines, o) {
+  const q = parseQuery(o.query), ctx = o.ctx || {}, cols = o.cols || GRID_COLUMNS.map(c => c.id);
+  const filters = Object.entries(o.colFilters || {}).map(([c, t]) => [c, columnMatcher(c, t)]).filter(f => f[1]);
+  const useQ = q.include.length || q.exclude.length;
+  const out = lines.filter(l => {
+    if (l.agg) return false;
+    for (const [c, fn] of filters) if (!fn(cellText(l, c, ctx))) return false;
+    return !useQ || matchQuery(q, haystack(l, cols, ctx));
+  });
+  const s = o.sort || { col: "date", dir: -1 };
+  const val = l => (s.col === "amount" ? l.amount : cellText(l, s.col, ctx));
+  out.sort((a, b) => compareValues(val(a), val(b)) * s.dir || a.i - b.i);
+  return out;
+}
+
+/* ---------- CSV ---------- */
+function csvCell(v) {
+  if (v == null) return "";
+  if (typeof v === "number") return Number.isFinite(v) ? String(Math.round(v * 1e6) / 1e6) : "";
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;   // a spreadsheet must never read a cell as a formula
+  return /[",\r\n]|^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function toCsv(rows) { return rows.map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n"; }
+
+/** Rows for the pivot's CSV. In percentages-only mode every number is a percent of its column and no dollar amount is written. */
+function pivotRows(res, dimLabel) {
+  const pctNote = " (% of column)";
+  const head = [dimLabel, ...res.columns.map(c => (res.percentOnly ? (c.computed ? c.label : c.label + pctNote) : c.label))];
+  if (res.showTotal) head.push(res.percentOnly ? "Total (% of all)" : "Total");
+  if (res.showShare) head.push("Share of total (%)");
+  const num = (v, col) => {
+    if (v == null) return "";
+    if (res.percentOnly || (col && col.pct)) return Math.round(v * 1000) / 10;
+    return res.money ? Math.round(v * 100) / 100 : v;
+  };
+  const line = (label, cells, total, share) => {
+    const r = [label, ...cells.map((v, j) => num(v, res.columns[j]))];
+    if (res.showTotal) r.push(num(total));
+    if (res.showShare) r.push(share == null ? "" : Math.round(share * 1000) / 10);
+    return r;
+  };
+  return [head, ...res.rows.map(r => line(r.label, r.cells, r.total, r.share)),
+    line("Total", res.totals.cells, res.totals.total, res.totals.total == null ? null : 1)];
+}
+
+/* ---------- notes and vendor names: what is kept, and the file that moves them between browsers ---------- */
+const NOTES_FORMAT = "ucd-core-financials-notes";
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+function cleanMap(obj, maxLen) {
+  const out = {};
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return out;
+  for (const k of Object.keys(obj)) {
+    if (UNSAFE_KEYS.has(k) || typeof obj[k] !== "string" || !obj[k].trim()) continue;
+    out[k] = obj[k].slice(0, maxLen);
+  }
+  return out;
+}
+function makeNotesFile(store, meta) {
+  return { format: NOTES_FORMAT, version: 1, core: meta.core, edition: meta.staff ? "staff" : "full", exported: meta.date,
+    notes: cleanMap(store.notes, 1000), vendors: cleanMap(store.vendors, 200) };
+}
+/** Parse an imported file. {ok: true, notes, vendors} or {ok: false, error}. */
+function readNotesFile(text) {
+  let o;
+  try { o = JSON.parse(text); } catch (e) { return { ok: false, error: "That file is not a notes file (it is not valid JSON)." }; }
+  if (!o || o.format !== NOTES_FORMAT) return { ok: false, error: "That file is not a notes file from this dashboard." };
+  return { ok: true, notes: cleanMap(o.notes, 1000), vendors: cleanMap(o.vendors, 200) };
+}
+function mergeStores(base, incoming) {
+  return { notes: { ...base.notes, ...incoming.notes }, vendors: { ...base.vendors, ...incoming.vendors } };
+}
+
+return {
+  pad, parseISO, addMonths, monthStart, monthEnd, isMonthEnd, fiscalYear, fyStart, fyEnd, fiscalQuarter, monthLabel,
+  shiftYear, yearEarlier, isPartialFy, fyLabel, fiscalYearsIn, partialWarning, presetPeriods,
+  decode, hash53, assignKeys, lineContent, selectLines, MEASURES, lineValue, DIMENSIONS, SPLITS, TIME_DIMS, NO_VENDOR,
+  dimInfo, compareValues, pivot, sortPivot, balances, statement, parseQuery, matchQuery, GRID_COLUMNS, cellText,
+  haystack, columnMatcher, gridLines, csvCell, toCsv, pivotRows, makeNotesFile, readNotesFile, mergeStores,
+};
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = Explorer;

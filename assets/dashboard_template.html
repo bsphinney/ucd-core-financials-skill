@@ -64,8 +64,57 @@ dialog button.x{background:none;border:1px solid var(--line);color:var(--ink);bo
 input.filter{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:100%;margin:8px 0}
 footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
 @media (max-width:600px){main{padding:10px} .chart{height:260px} .big{font-size:26px}}
+/* explorer */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sr-focus{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.sr-focus:focus+.filebtn{outline:2px solid var(--gold);outline-offset:2px}
+.printonly{display:none}
+.xbar{margin:4px 0 10px}
+.xrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:8px 0}
+.xrow label,.xfunds label{font-size:12.5px;color:var(--ink2)}
+.xrow select,.xrow input[type=date],.xrow input[type=search],input.wide,.filterrow input,.noteinp,.vnin{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12.5px}
+input.wide{width:min(360px,80vw)}
+.xfunds{border:1px solid var(--line);border-radius:8px;margin:6px 0;padding:6px 10px}
+.xfunds legend{color:var(--ink2);font-size:12px;padding:0 4px}
+.xfunds label{margin-right:14px;white-space:nowrap}
+button.act,label.filebtn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font-size:12.5px;cursor:pointer;display:inline-block}
+button.act:hover,label.filebtn:hover{border-color:var(--gold);color:var(--gold)}
+button:focus-visible,summary:focus-visible,tr.click:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.toggle button[aria-pressed=true]{background:var(--gold);color:#1a1a1a;border-color:var(--gold)}
+button.sortbtn{all:unset;cursor:pointer;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit}
+button.sortbtn:hover{color:var(--gold)}
+button.sortbtn:focus-visible{outline:2px solid var(--gold)}
+table.pv tr.total td,table tr.total td{border-top:2px solid var(--line)}
+tr.detail>td{background:var(--panel2);padding:8px 12px}
+tr.detail table{font-size:12px}
+.chk{display:inline-flex;gap:6px;align-items:center}
+.chip{display:inline-block;background:var(--panel2);border:1px solid var(--gold);border-radius:999px;padding:2px 10px;font-size:12.5px;margin:4px 6px 4px 0}
+.chip button{background:none;border:0;color:var(--ink);cursor:pointer;font-size:15px}
+.st{font-size:11.5px;padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
+.st-ok{color:var(--good);border-color:var(--good)} .st-bad{color:var(--bad);border-color:var(--bad)} .st-wait{color:var(--ink2)}
+.colpick{position:relative} .colpick summary{cursor:pointer;color:var(--ink2);font-size:12.5px}
+.colpick>div{position:absolute;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:grid;gap:4px;min-width:200px}
+button.notebtn{all:unset;cursor:pointer;color:var(--muted);font-size:12px;max-width:260px;display:inline-block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.notebtn:hover,button.notebtn:focus-visible{color:var(--gold);outline:none;text-decoration:underline}
+td.notecell{min-width:120px}
+table.gr td{font-size:12.5px;word-break:break-word}
+.filterrow th{padding:2px 4px} .filterrow input{width:100%;min-width:70px;padding:3px 6px}
+@media print{
+  :root{--bg:#fff;--panel:#fff;--panel2:#f2f2f2;--line:#bbb;--ink:#111;--ink2:#333;--muted:#555;--navy:#fff}
+  header{border-bottom:2px solid #000;color:#111} header .sub{color:#333}
+  nav,.no-print,.toggle,dialog,#checks-banner,footer,.chip button,.filterrow{display:none!important}
+  .chart{display:none}
+  section{break-inside:auto;border:1px solid #999}
+  tr{break-inside:avoid}
+  .printonly{display:block}
+  a{color:inherit}
+  body.print-x section:not(.xsec){display:none}
+  body.print-x #content>.xsec{display:block}
+  .banner.info{background:#fff;border:1px solid #999}
+}
 </style>
 <!--__VENDOR__-->
+<!--__EXPLORER__-->
 </head>
 <body>
 <header>
@@ -147,9 +196,10 @@ function accountModal(acct){
     h+=`<h4>Invoice lines with supplier (from the GL and Subledger Detail export, ${d.subledger.length} lines)</h4><p class="note">Covers only the months that export was pulled for; the totals above come from the standard ledger.</p><table>`+Object.entries(bySup).sort((a,b)=>b[1]-a[1]).slice(0,15).map(([s,v])=>`<tr><td>${esc(s)}</td><td class="num">${usd(v)}</td></tr>`).join("")+"</table>";
   }
   if(M.staff){openModal(acct+" — "+d.desc,h+`<p class="note">Transaction detail is not included in the staff edition.</p>`);return;}
-  h+=`<h4>Transactions (${d.transactions.length})</h4><input class="filter" id="txf" placeholder="Filter by text, supplier, journal, date…"><div id="txt"></div>`;
+  const tx=D.explorer?explorerAccountLines(acct):d.transactions;
+  h+=`<h4>Transactions (${tx.length})</h4><input class="filter" id="txf" aria-label="Filter these transactions" placeholder="Filter by text, supplier, journal, date…"><div id="txt"></div>`;
   openModal(acct+" — "+d.desc,h,()=>{
-    const render=q=>{q=(q||"").toLowerCase();const rows=d.transactions.filter(t=>!q||JSON.stringify(t).toLowerCase().includes(q));
+    const render=q=>{q=(q||"").toLowerCase();const rows=tx.filter(t=>!q||JSON.stringify(t).toLowerCase().includes(q));
       const sum=rows.reduce((a,t)=>a+t.amount,0);
       document.getElementById("txt").innerHTML=`<table><tr><th>Date</th><th>Fund</th><th>Category</th><th>Journal</th><th>Supplier / line</th><th class="num">Amount</th></tr>`+rows.slice(0,800).map(t=>`<tr><td>${t.date}</td><td>${esc(t.fund)}</td><td>${esc(t.category)}</td><td>${esc(t.journal)}</td><td>${esc(t.supplier||t.line)}</td><td class="num">${usd(t.amount)}</td></tr>`).join("")+`<tr><td colspan="5"><b>${rows.length} rows</b></td><td class="num"><b>${usd(sum)}</b></td></tr></table>`;};
     render("");document.getElementById("txf").addEventListener("input",e=>render(e.target.value));
@@ -162,6 +212,8 @@ function groupModal(g){
   openModal(g.name+" — "+usd(g.amount),h,()=>{document.querySelectorAll("#m-body tr.click").forEach(tr=>tr.addEventListener("click",()=>accountModal(tr.dataset.acct)));});
 }
 function clickChart(chart,fn){chart.canvas.addEventListener("click",e=>{const p=chart.getElementsAtEventForMode(e,"nearest",{intersect:true},true);if(p.length)fn(p[0].index,p[0]);});}
+
+/*__EXPLORER_UI__*/
 
 /* ---------- finance sections ---------- */
 if(F){
@@ -180,7 +232,7 @@ if(F){
   const note=M.assessment_note?esc(M.assessment_note):`Across this ledger the assessment equals ${pct(a.per_dollar_external,1)} of external sales${a.match.months?` and matches ${pct(M.rate)} to the cent in ${a.match.matched} of ${a.match.months} months`:""}.${(a.match.not_yet_posted||[]).length?` The assessment for ${a.match.not_yet_posted.join(", ")} had not been charged when this ledger was pulled.`:""} Each charge is matched to the month named in its journal, since campus posts it at the end of the following month.`;
   const aw=el("div",{className:"grid g2"});
   aw.innerHTML=`<div><div class="big">${usd(a.total)}</div><div class="note">paid to campus over the ledger period</div><table style="margin-top:10px"><tr><td>Share of gross revenue</td><td class="num">${pct(a.pct_gross,1)}</td></tr><tr><td>Share of earned revenue (internal + external sales)</td><td class="num">${pct(a.pct_earned,1)}</td></tr><tr><td>Bad-debt write-offs (shown separately)</td><td class="num">${usd(a.contra_total)}</td></tr></table><p class="note">${note}</p><p class="note">Partial fiscal years are labelled; compare complete years only.</p></div>`;
-  const ac=el("div");aw.appendChild(ac);sA.appendChild(aw);
+  const ac=el("div");aw.appendChild(ac);sA.appendChild(aw);assessmentMonths(sA);
   const afy=Object.keys(a.by_fy).sort();
   new Chart(canvas(ac,"short"),{type:"bar",data:{labels:afy.map(f=>fyLabel(f,comp)),datasets:[{label:"Assessment",data:afy.map(f=>a.by_fy[f]),backgroundColor:NEUTRAL,borderRadius:4}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>usd(c.raw)}}},scales:{y:moneyAxis(),x:{grid:{display:false}}}}});
 
@@ -251,6 +303,7 @@ if(F){
   else if(F.bridge.steps.length&&F.bridge.pnl_fy!==F.bridge.fy)sB.appendChild(el("p",{className:"note"},`Beginning balance rolled back from the FY${F.bridge.pnl_fy} Department P&L using the ledger's operating net.`));
 
   const sF=section("carryforward","Net position carry-forward (reference only)","Account 300001 holds prior-year balances rolled forward each July. It is excluded from every operating figure above and listed here so nothing is dropped silently.");
+  if(D.explorer)buildExplorer();
   sF.appendChild(el("div",null,F.carryforward.length?`<table><tr><th>Fund</th><th>FY</th><th class="num">Amount</th></tr>`+F.carryforward.map(r=>`<tr><td>${esc(M.funds[r.fund]||r.fund)}</td><td>FY${r.fy}</td><td class="num">${usd(r.amount)}</td></tr>`).join("")+"</table>":`<p class="note">No carry-forward entries in this export.</p>`));
 } else {
   missing(section("overview","Financial overview",""),"gl");
@@ -341,7 +394,7 @@ if(U){
 }
 
 const sNotes=section("notes","Reading this dashboard","");
-sNotes.appendChild(el("div",{className:"note"},`<p><b>Fiscal year</b> runs July–June; January is the midpoint. The first and last fiscal years in an export are usually partial and are labelled; compare complete years only.</p><p><b>Signs.</b> Income is shown positive and expense positive; net = income − expense. The campus assessment is deducted from income. Carry-forward (300001) is excluded.</p><p><b>PO data</b> is committed (ordered), not posted. Service contracts are ordered up front.</p>`));
+sNotes.appendChild(el("div",{className:"note"},`<p><b>Fiscal year</b> runs July–June; January is the midpoint. The first and last fiscal years in an export are usually partial and are labelled; compare complete years only.</p><p><b>Signs.</b> Income is shown positive and expense positive; net = income − expense. The campus assessment is deducted from income. Carry-forward (300001) is excluded.</p><p><b>PO data</b> is committed (ordered), not posted. Service contracts are ordered up front.</p>${D.explorer?`<p><b>Explore the ledger.</b> The pivot table, statement and transactions grid work from the ledger's own lines for the period and funds you choose. <i>Operating costs, net of credits</i> are the expense accounts only, so they match "Total expense" in the overview; <i>money out</i> and <i>money in</i> are the gross debit and credit lines. A fiscal year with fewer than 12 months of ledger data is marked partial. Notes you add are kept in this browser only.</p>`:""}`));
 })();
 </script>
 </body>
