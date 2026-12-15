@@ -124,6 +124,16 @@ given to one submission only, the closest in time.
   If a match looks wrong, say so and point there; don't re-match labs yourself.
 """
 
+CAMPUS = """
+## Charges from other campus units: `internal/data/campus_charges.csv`
+
+One row per ledger line another UC Davis unit charged to the core: `provider`, `identified`, `date`, `fund`, `account`,
+`journal`, `line`, `source`, `amount` (a charge is positive, a credit negative). These lines are also in `internal/data/ledger.csv`, so
+never add the two files together. Most are in the group "Campus Services (UC Davis)"; a few, such as card processing
+fees and cloud computing, sit in other expense groups. Where `identified` is false, say the sender is unknown and quote the
+journal; don't guess. The campus income assessment is not in this file (see `role == "assessment"` in the ledger).
+"""
+
 PURCHASES = """
 ## Purchases: `internal/data/purchases.csv` and `internal/data/price_history.csv`
 
@@ -230,13 +240,13 @@ def _orders(orders: pd.DataFrame, aff: dict | None) -> pd.DataFrame:
 
 
 def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list, subs=None, per=None,
-                      purchases=None, purchase_checks=None) -> list:
+                      purchases=None, purchase_checks=None, campus=None) -> list:
     """Write internal/data/*.csv, internal/data/dashboard.json and AGENTS.md; return their paths."""
     out = Path(out)
     data = out / "internal" / "data"
     data.mkdir(parents=True, exist_ok=True)
     for old in ("ledger.csv", "orders.csv", "submissions.csv", "per_sample.csv", "purchases.csv",
-                "price_history.csv", "payroll_by_cycle.csv", "card_vendors.csv", "purchase_checks.csv"):  # a table from an earlier build must not outlive its export
+                "price_history.csv", "payroll_by_cycle.csv", "card_vendors.csv", "purchase_checks.csv", "campus_charges.csv"):  # a table from an earlier build must not outlive its export
         (data / old).unlink(missing_ok=True)
     paths, rows, ledger_md, orders_md, ends = [], "", "", "", []
     (data / "dashboard.json").write_text(json.dumps(dash, indent=1, default=str), encoding="utf-8")
@@ -283,6 +293,12 @@ def write_agent_files(out, cfg, gl, orders, aff, fin, dash: dict, skipped: list,
             share=(f"set to {sub['cost_share']:.0%} in core-config.yaml" if sub["cost_share"] is not None
                    else "its share of PPMS revenue that year"))
     ag = (dash or {}).get("aggie") or {}
+    if campus is not None and len(campus):
+        c = campus.assign(date=campus["date"].dt.strftime("%Y-%m-%d"))
+        c.to_csv(data / "campus_charges.csv", index=False, encoding="utf-8")
+        paths.append(data / "campus_charges.csv")
+        rows += "| What other UC Davis units charge us (HPC, library, IT, shipping) | `internal/data/campus_charges.csv` |\n"
+        subs_md += CAMPUS
     if purchases is not None and len(purchases):
         purchases.to_csv(data / "purchases.csv", index=False, encoding="utf-8")
         paths.append(data / "purchases.csv")

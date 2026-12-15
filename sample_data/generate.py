@@ -60,6 +60,7 @@ ACCOUNTS = {
     "785000": "Intercampus Recharge Revenue", "775B10": "Appropriation Transfers In",
     "770009": "Central Campus Income Assessment Expense", "775004": "Central Campus Income Assessment Revenue",
     "445100": "Other Operating Revenues Contra Bad Debts", "770006": "Other Support Services",
+    "770003": "Research or Lab Support Services", "770005": "IT Services",
     "500100": "Salaries - Staff Career", "501000": "Salaries - Student Assistants", "508000": "Employee Benefits",
     "522400": "Lab Supplies and Accessories", "522401": "Lab Chemicals and Gases", "530102": "Outside Purchased Services",
     "532302": "Repairs and Maintenance", "525900": "Capital Expense Equipment", "539000": "Freight and Shipping",
@@ -163,6 +164,13 @@ def make_gl(rng):
             add("12100", "532302", d(12), rng.uniform(12000, 18000), "Purchase Invoices",
                 supplier=SUPPLIERS["532302"][0], line="service contract quarter")
         add("12100", "770006", d(20), rng.uniform(60, 220), "Recharge", jname=f"Aggieship freight {y}-{m:02d}")
+        campus = dict(cat="UCD Recharge", source="UCD Internal Transfers")     # invented amounts
+        if (y, m) >= (2025, 2):
+            add("12100", "770003", d(25), 180.0 if (y, m) < (2026, 5) else 216.0, jname=f"PPMS18-HPCCore-{y}{m:02d} UCD Recharge", **campus)
+        if (y, m) == (2026, 6):
+            add("12100", "770005", d(9), 640.0, jname="PG Farm hosting UCD Recharge", **campus)
+        if (y, m) == (2026, 2):
+            add("12100", "770003", d(18), 275.0, jname="XQBILL 0218 UCD Recharge", **campus)
         if (y, m) == (2025, 3):
             add("12100", "445100", d(30), 1200.0, "Receivables", jname="Bad debt write-off")
         if (y, m) == (2024, 10):

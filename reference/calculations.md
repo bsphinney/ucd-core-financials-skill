@@ -28,21 +28,24 @@ The first digit of the account decides its role:
 | First digit | Role | Sign in reports |
 |---|---|---|
 | 4, 7 | income | flipped, so revenue is positive |
-| 5 | expense | as posted |
+| 5, and 7700xx | expense | as posted |
 | 3 (300001) | carry-forward | excluded from every operating figure; listed for reference |
 
 Special accounts override the digit rule:
 - **Assessment**: 770009 and 775004 (Central Campus Income Assessment), shown as a cost.
 - **Bad-debt write-offs**: 445100, reported on their own line and never added to the
   assessment.
-- **Recharges paid out from revenue accounts** (an income-class account with a net
-  debit, e.g. 770006): shown as a deduction, not as negative revenue.
+- **Charges from other campus units**: 7700xx other than 770009 (computing, library, shipping and other recharges paid).
+  Class 7, but a cost: shown as the expense group "Campus Services (UC Davis)". Set by `campus_charge_prefixes` in
+  `ucd-chart-of-accounts.yaml`.
+- **Payments out of a revenue account** (any other income-class account with a net
+  debit): shown as a deduction, not as negative revenue.
 
 ## Core totals
 
 - Gross revenue = sum of the revenue groups, before the assessment.
 - Operating income = gross revenue − assessment − write-offs − deductions.
-- Operating expense = class-5 accounts.
+- Operating expense = class-5 accounts + campus charges (7700xx except 770009).
 - Operating net = operating income − operating expense.
 - Earned revenue = internal recharge (775000) + external sales (410000).
 - Cost recovery = earned revenue ÷ operating expense, by fiscal year.
@@ -50,6 +53,25 @@ Special accounts override the digit rule:
 Every build checks these identities (see `checks.md`): income − expense = net; gross −
 assessment − write-offs − deductions = income; Sankey inflow = outflow; expense groups
 sum to expense; each group equals its accounts; PPMS revenue by year = total.
+
+## Charges from other campus units
+
+A ledger line counts when it is a non-personnel expense and any of these is true:
+- its account is 7700xx (not 770009);
+- its journal source is a campus billing system ("UCD …"), except payroll (UCPath) and travel and cards (Concur);
+- another department transferred the expense in (the journal category starts with that department's code, and it isn't the
+  core's own department);
+- it is an invoice from a UC unit.
+
+The sender is named from the journal text with the `campus_providers` rules, after the core's own `campus_charge_providers`.
+PPMS bills from another core take that core's PPMS name. Anything else is "Not identified", with the journal's own words.
+- *New*: first charge in the last 12 months of the ledger. Not shown when the charge goes back to the ledger's first month.
+- *Regular*: billed in 4 or more of the last 12 months.
+- *Up N%*: the last three monthly bills are within 5% of each other and their median is more than 5% above the median of up
+  to six bills before the price changed. Bills that vary from month to month never get this mark.
+- The staff edition has totals only. It merges unidentified senders into "Other campus charges" and leaves out journal text.
+
+A charge the sender never posted, or posted to another department, can't appear here.
 
 ## Campus income assessment
 

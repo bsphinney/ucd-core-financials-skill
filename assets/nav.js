@@ -7,7 +7,7 @@ const GROUPS = [
   { id: "explore", name: "Explore", ids: [] },
   { id: "money", name: "Money in and out", ids: ["overview", "sankey", "revenue", "expenses", "trend", "accounts"] },
   { id: "balances", name: "Balances and outlook", ids: ["net", "balance", "balances", "recovery", "carryforward"] },
-  { id: "spending", name: "Spending detail", ids: ["purchases", "suppliers", "glide", "payroll", "assessment"] },
+  { id: "spending", name: "Spending detail", ids: ["campus", "purchases", "suppliers", "glide", "payroll", "assessment"] },
   { id: "customers", name: "Customers", ids: ["usership", "turnaround", "seasonality", "groups", "unbilled"] },
   { id: "help", name: "Help", ids: ["checks-banner", "notes"] },
 ];
@@ -17,7 +17,7 @@ const SHORT = {
   overview: "Overview", sankey: "Follow the money", revenue: "Where money comes from", expenses: "What drives expenses",
   trend: "Over time", accounts: "Top accounts", net: "Net by year and fund", balance: "Balance, bridge, forecast",
   balances: "Official fund balances", recovery: "Cost recovery, per-dollar split", carryforward: "Carry-forward",
-  purchases: "Purchases summary", suppliers: "Supplier concentration", glide: "Card, travel, freight", payroll: "Payroll by pay cycle",
+  campus: "Charges from campus units", purchases: "Purchases summary", suppliers: "Supplier concentration", glide: "Card, travel, freight", payroll: "Payroll by pay cycle",
   assessment: "Campus assessment", usership: "Customers and usage", turnaround: "Turnaround", seasonality: "Busy and quiet months",
   groups: "Top lab groups, services", unbilled: "Completed, not invoiced", notes: "Reading this dashboard", "checks-banner": "Reconciliation checks",
 };

@@ -16,6 +16,7 @@
 | `fixed_costs` | Which expenses count as fixed: expense `groups`, plus single `accounts` by number or name. Sets the `fixed` column agents use for "percent fixed" | `null` (the personnel groups) |
 | `submissions` | Only with a CoreOmics export, for cost and revenue per sample. `other_services`: PPMS services whose samples never come through CoreOmics (text found in the service name). `cost_share`: share of expenses belonging to submitted-sample work, 0 to 1; `null` = its share of PPMS revenue | `{other_services: [], cost_share: null}` |
 | `purchase_categories` | Your own categories for the order lines in the PO spend report; see below | `[]` (the campus purchase categories) |
+| `campus_charge_providers` | Names for internal charges shown as "Not identified"; same `{name, match}` rules, searched in the journal text | `[]` |
 | `assessment_note` | Your own sentence for the assessment panel; `null` keeps the neutral default | `null` |
 | `coa_overrides` | Override any key of `reference/ucd-chart-of-accounts.yaml` | `{}` |
 

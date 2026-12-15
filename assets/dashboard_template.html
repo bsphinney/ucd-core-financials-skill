@@ -188,7 +188,7 @@ table.gr td{font-size:12.5px;word-break:break-word}
 "use strict";
 const PAL=["#C07F00","#3D8FD9","#5FAA4E","#A96FE8","#E86A3B","#17A89A","#C94F63"];
 const GOOD="#37c893",BAD="#ff6b7d",NEUTRAL="#8496AD",GOLD="#FFBF00",INK2="#a9b8cc",GRID="#1f3a5c";
-const EXP_COLORS={"Salaries & Wages":"#3D8FD9","Benefits":"#C07F00","Lab Supplies & Chemicals":"#5FAA4E","Services & Repairs":"#A96FE8","Equipment":"#E86A3B","Other Operating":"#17A89A","Freight & Shipping":"#C94F63"};
+const EXP_COLORS={"Salaries & Wages":"#3D8FD9","Benefits":"#C07F00","Lab Supplies & Chemicals":"#5FAA4E","Services & Repairs":"#A96FE8","Equipment":"#E86A3B","Other Operating":"#17A89A","Freight & Shipping":"#C94F63","Campus Services (UC Davis)":"#8FA3BF"};
 const REV_COLORS={"Internal Recharge (UCD)":"#3D8FD9","External Sales & Services":"#5FAA4E","Appropriations / Institutional Support":"#C07F00","Intercampus Recharge (other UCs)":"#A96FE8","Other Revenue":"#17A89A"};
 const AFF_ORDER=["UC Davis","Ext-UC","Ext-NP","Ext-FP","Unknown"];
 const AFF_LABEL={"UC Davis":"UC Davis","Ext-UC":"Other UC","Ext-NP":"External non-profit","Ext-FP":"Industry","Unknown":"Not yet classified"};
@@ -277,7 +277,7 @@ if(F){
   const latest=comp.length?comp[comp.length-1]:null, latestNet=latest?(F.series_fy.find(r=>r.key==="FY"+latest)||{}).net:null;
   sK.appendChild(el("div",{className:"grid g4"},
     `<div class="kpi"><div class="l">Total income</div><div class="v">${usd(k.income)}</div><div class="n">net of campus assessment</div></div>`+
-    `<div class="kpi"><div class="l">Total expense</div><div class="v">${usd(k.expense)}</div><div class="n">operating (class 5)</div></div>`+
+    `<div class="kpi"><div class="l">Total expense</div><div class="v">${usd(k.expense)}</div><div class="n">operating, with campus services</div></div>`+
     `<div class="kpi"><div class="l">Operating net</div><div class="v ${cls(k.net)}">${usd(k.net)}</div><div class="n">${F.all_fys.map(f=>"FY"+f).join(", ")}</div></div>`+
     `<div class="kpi"><div class="l">${latest?"FY"+latest+" net":"Latest complete FY"}</div><div class="v ${latestNet!=null?cls(latestNet):""}">${latestNet!=null?usd(latestNet):"—"}</div><div class="n">most recent complete fiscal year</div></div>`));
 
@@ -402,6 +402,29 @@ if(A.purchases&&A.purchases.length){
   if(D.purchase_x)sPur.appendChild(el("p",{className:"note"},`<b>What did we pay for an item?</b> Open the <a href="#explore" data-tab="purchases">Purchases tab of Explore</a> at the top of the page: search a supply and see every order line, the price history of each item, or spend by supplier.`));
 } else missing(sPur,"purchases");
 
+if(A.campus_charges){
+  const C=A.campus_charges, CFc=(F&&F.complete_fys)||[], P=C.providers.filter(p=>!p.own);
+  const tags=p=>(p.identified?"":'<span class="badge">not identified</span> ')+(p.new?'<span class="badge">new</span> ':"")+(p.rise?`<span class="badge">up ${pct(p.rise.pct,0)} since ${esc(p.rise.since)}</span> `:"")+(p.regular?'<span class="badge">regular</span>':"");
+  const n=f=>P.filter(f).length, sC=section("campus","Charges from other campus units","What other UC Davis units charge your core: computing, the library, shipping, card processing and more. These arrive with no purchase order or invoice, so they are easy to miss. "+(C.staff?"":"Click a row to see every charge."));
+  sC.appendChild(el("div",{className:"grid g4"},
+    `<div class="kpi"><div class="l">Last 12 months</div><div class="v">${usd(C.last12)}</div><div class="n">${esc(C.last12_from)} to ${esc(C.last12_to)}, after credits</div></div>`+
+    `<div class="kpi"><div class="l">Units charging you</div><div class="v">${n(p=>p.last12>0.005)}</div><div class="n">in the last 12 months</div></div>`+
+    `<div class="kpi"><div class="l">New</div><div class="v">${n(p=>p.new)}</div><div class="n">first charge in the last 12 months</div></div>`+
+    (C.staff?"":`<div class="kpi"><div class="l">Not identified</div><div class="v">${n(p=>!p.identified)}</div><div class="n">ask who sent these</div></div>`)));
+  const lab=el("label",{className:"note",style:"display:block;margin:10px 0"},`<input type="checkbox" id="cc-look"> Show only new, increased or not identified`);sC.appendChild(lab);
+  const box=el("div",{style:"overflow-x:auto"});sC.appendChild(box);
+  const draw=()=>{const only=lab.querySelector("input").checked, rows=C.providers.filter(p=>!only||(!p.own&&(p.new||p.rise||!p.identified)));
+    const sum=f=>rows.reduce((a,p)=>a+f(p),0);
+    box.innerHTML=`<table id="cc-table"><tr><th>Campus unit</th><th></th><th>First</th><th>Latest</th><th class="num">Months billed</th><th class="num">Last 12 months</th>${C.fys.map(f=>`<th class="num">${fyLabel(f,CFc)}</th>`).join("")}<th class="num">Total</th></tr>`+
+      rows.map(p=>`<tr class="${C.staff?"":"click"}" data-i="${C.providers.indexOf(p)}"${C.staff?"":' tabindex="0" role="button"'}><td>${esc(p.provider)}</td><td>${tags(p)}</td><td style="white-space:nowrap">${esc(p.first)}</td><td style="white-space:nowrap">${esc(p.last)}</td><td class="num">${p.months}</td><td class="num">${usd(p.last12)}</td>${C.fys.map(f=>`<td class="num">${p.by_fy[f]==null?"–":usd(p.by_fy[f])}</td>`).join("")}<td class="num">${usd(p.total)}</td></tr>`).join("")+
+      `<tr><td><b>Total</b></td><td></td><td></td><td></td><td></td><td class="num"><b>${usd(sum(p=>p.last12))}</b></td>${C.fys.map(f=>`<td class="num"><b>${usd(sum(p=>p.by_fy[f]||0))}</b></td>`).join("")}<td class="num"><b>${usd(sum(p=>p.total))}</b></td></tr></table>`;
+    if(!C.staff)box.querySelectorAll("tr.click").forEach(tr=>{const go=()=>{const p=C.providers[+tr.dataset.i];
+      openModal(p.provider+" — "+usd(p.total),fyBars(p.by_fy,"By fiscal year (Jul–Jun)")+(p.rise?`<p class="note">The usual monthly bill went from $${p.rise.from.toFixed(2)} to $${p.rise.to.toFixed(2)} in ${esc(p.rise.since)}.</p>`:"")+(p.credits<-0.005?`<p class="note">Charges ${usd(p.charged)}, credits ${usd(p.credits)}.</p>`:"")+
+        `<h4>Every charge (${p.lines})</h4><table><tr><th>Date</th><th>Fund</th><th>Account</th><th>Journal</th><th>Description</th><th class="num">Amount</th></tr>`+p.detail.map(d=>`<tr><td>${d.date}</td><td>${esc(d.fund)}</td><td>${esc(d.account)}</td><td>${esc(d.journal)}</td><td>${esc(d.line)}</td><td class="num">${d.amount.toLocaleString(undefined,{style:"currency",currency:"USD"})}</td></tr>`).join("")+"</table>");};
+      tr.addEventListener("click",go);tr.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go();}});});};
+  lab.querySelector("input").addEventListener("change",draw);draw();
+  sC.appendChild(el("p",{className:"note"},`Negative amounts are credits. The campus income assessment has its own section. Payroll, travel and purchasing cards are not included. ${C.staff?"":"To name a unit shown as not identified, add a rule to campus_charge_providers in core-config.yaml, or ask Claude to."}`));
+}
 if(A.payroll_by_cycle&&A.payroll_by_cycle.length){
   const CFy=(F&&F.complete_fys)||[];
   const sPay=section("payroll","Payroll by pay cycle","From the UCPath payroll journals in the GL Transaction Listing. Amounts are net: credits such as vacation usage reduce them. <strong>This shows a pay group, not a named person.</strong> The ledger carries no employee names; cost per person needs a UCPath labor report.");

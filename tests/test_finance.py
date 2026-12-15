@@ -6,8 +6,8 @@ from core_financials import finance as F
 
 def test_kpis_identity(small_gl):
     k = F.kpis(small_gl)
-    assert k["income"] == pytest.approx(45000 - 2250 - 40 - 25)
-    assert k["expense"] == pytest.approx(12 * 2300 + 3 * 2600)
+    assert k["income"] == pytest.approx(45000 - 2250 - 40)
+    assert k["expense"] == pytest.approx(12 * 2300 + 3 * 2600 + 25)
     assert k["net"] == pytest.approx(k["income"] - k["expense"])
 
 
@@ -63,14 +63,21 @@ def test_per_dollar_deficit(cfg):
     assert F.per_dollar(gl, cfg)["surplus"] == pytest.approx(-0.5)
 
 
-def test_deduction_account_is_outflow(small_gl, cfg):
-    assert [d["account"] for d in F.deductions(small_gl, cfg)] == ["770006"]
-    assert "770006" not in [a["account"] for g in F.revenue_groups(small_gl, cfg) for a in g["accounts"]]
+def test_campus_recharge_is_an_expense_not_negative_revenue(small_gl, cfg):
+    assert F.deductions(small_gl, cfg) == []
+    line = small_gl[small_gl["account"] == "770006"].iloc[0]
+    assert (line["role"], line["group"]) == ("expense", "Campus Services (UC Davis)")
+
+
+def test_deduction_account_is_outflow(cfg):
+    gl = make_gl([("12100", "410000", "2025-01-10", -1000), ("12100", "775900", "2025-01-10", 25)], cfg)
+    assert [d["account"] for d in F.deductions(gl, cfg)] == ["775900"]
+    assert "775900" not in [a["account"] for g in F.revenue_groups(gl, cfg) for a in g["accounts"]]
 
 
 def test_cost_recovery(small_gl, cfg):
     cr = F.cost_recovery_by_fy(small_gl, cfg)
-    assert cr[2025] == pytest.approx(36000 / 27600)
+    assert cr[2025] == pytest.approx(36000 / 27625)
 
 
 def test_forecast(small_gl, cfg):

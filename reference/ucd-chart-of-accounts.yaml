@@ -1,6 +1,7 @@
 # Campus-wide accounting defaults for UC Davis recharge cores (Aggie Enterprise chart of accounts).
 # A core can override any key with `coa_overrides:` in its core-config.yaml.
 assessment_accounts: ["770009", "775004"]   # Central Campus Income Assessment (expense / revenue side)
+campus_charge_prefixes: ["7700"]            # recharges paid to other campus units (770002-770011): an expense, although class 7
 contra_accounts: ["445100"]                 # Other Operating Revenues Contra Bad Debts - reported on its own line
 carryforward_accounts: ["300001"]           # Net Position Department Share - excluded from operating figures
 assessment_rate: 0.15                       # assessment as a share of external sales
@@ -20,9 +21,26 @@ expense_groups:
   - {name: "Services & Repairs", prefixes: ["530", "532", "534"]}
   - {name: "Equipment", prefixes: ["525"]}
   - {name: "Freight & Shipping", prefixes: ["539"]}
+  - {name: "Campus Services (UC Davis)", prefixes: ["7700"]}
   - {name: "Other Operating", catch_all: true}
 per_dollar_buckets:
   personnel: ["Salaries & Wages", "Benefits", "Other Personnel"]
   supplies_services: ["Lab Supplies & Chemicals", "Services & Repairs"]
-  other_operating: ["Equipment", "Freight & Shipping", "Other Operating"]
+  other_operating: ["Equipment", "Freight & Shipping", "Campus Services (UC Davis)", "Other Operating"]
+# Who sends internal charges, recognised from the journal text (same search language as purchase_categories; first match
+# wins). A core adds its own with campus_charge_providers in core-config.yaml. Anything unmatched shows as "Not identified".
+campus_providers:
+  - {name: "High Performance Computing Core (HPC)", match: "hpccore"}
+  - {name: "Library (PG Farm databases)", match: '"pg farm" OR pgfarm'}
+  - {name: "Bioinformatics Core", match: "ppms2-bioinfo"}
+  - {name: "IET (Azure cloud)", match: "iet-azure"}
+  - {name: "IET (Information and Educational Technology)", match: "iet000d"}
+  - {name: "Credit card processing (TouchNet)", match: '"touch net" OR touchnet'}
+  - {name: "AggieLogistics", match: "aggielogistics"}
+  - {name: "Aggieship", match: "aggieship"}
+  - {name: "Mail and shipping (Supply Chain Management)", match: '"scm mail"'}
+  - {name: "Fleet Services", match: "fleetfocus"}
+  - {name: "AggiePrint", match: "aggieprint"}
+  - {name: "Poster printing", match: "poster"}
+  - {name: "Biomedical Engineering (TEAM, Tech Foundry)", match: '"bme team" OR bmetechfoundry'}
 uc_domains: [ucdavis.edu, berkeley.edu, ucsf.edu, ucla.edu, uci.edu, ucsd.edu, ucsb.edu, ucsc.edu, ucr.edu, ucmerced.edu, ucop.edu, ucanr.edu, lbl.gov, llnl.gov]

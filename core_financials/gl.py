@@ -134,6 +134,7 @@ def _match_group(account: str, groups: list) -> str:
 
 def classify(gl: pd.DataFrame, cfg) -> pd.DataFrame:
     coa = cfg.coa
+    campus = tuple(coa.get("campus_charge_prefixes") or ["\0"])
     gl = gl.copy()
     gl["acct_class"] = gl["account"].str[:1]
     gl["fy"] = gl["date"].map(fiscal_year).astype(int) if len(gl) else pd.Series(dtype=int)
@@ -146,6 +147,8 @@ def classify(gl: pd.DataFrame, cfg) -> pd.DataFrame:
             return "assessment"
         if a in coa["contra_accounts"]:
             return "contra"
+        if a.startswith(campus):  # recharges paid to other campus units: class 7, but a cost
+            return "expense"
         if c in ("4", "7"):
             return "income"
         if c == "5":

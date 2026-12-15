@@ -83,7 +83,7 @@ def small_gl(cfg):
     """FY2025 complete (Jul-24..Jun-25) and FY2026 Jul-Sep 2025.
 
     Monthly: external sales 1000, assessment 150, internal recharge 2000, salary 1800 (2100 in FY26),
-    supplies 500. One-offs: contra 40 (Jan-25), recharge paid out 25 (Feb-25), carry-forward -5000 (Jul-24).
+    supplies 500. One-offs: contra 40 (Jan-25), campus recharge paid 25 (Feb-25, an expense), carry-forward -5000 (Jul-24).
     """
     rows = []
     for m in pd.date_range("2024-07-01", "2025-09-01", freq="MS"):

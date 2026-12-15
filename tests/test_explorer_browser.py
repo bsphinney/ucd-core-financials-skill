@@ -110,7 +110,7 @@ def test_clicking_a_month_or_bar_or_category_filters_the_transactions_grid(runs,
 @needs_chrome
 def test_fund_cards_select_a_fund_and_the_view_follows(runs):
     r = runs["full"]
-    assert len(r["cards"]) == 4 and r["cards"][0].startswith("All funds") and "closing $88,170" in r["cards"][0]
+    assert len(r["cards"]) == 4 and r["cards"][0].startswith("All funds") and "closing $85,023" in r["cards"][0]
     assert r["fundClick"]["pressed"] == ["false", "true", "false", "false"] and "fund=12100" in r["fundClick"]["hash"]
     assert "net before personnel costs" in " ".join(runs["staff"]["cards"][1:])
 

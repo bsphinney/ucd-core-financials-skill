@@ -121,7 +121,7 @@ Everything goes to `<folder>/out/`:
 
 The dashboard opens with a grouped menu, then an **Explore your data** panel under the checks box: fund cards, a period bar and tabs (Statement, Transactions, Analyze, Purchases with the PO spend report, Assessment by month), all computed in the page from embedded ledger lines with no file loading. The staff edition carries personnel only as yearly totals and no line text. Figure catalog: [figures](reference/figures.md).
 
-The Purchases and Transactions tabs take AND, OR, NOT and brackets and draw a bar chart of whatever matches. Purchases also groups by category and lists orders worth a second look ("Check these": questions, never errors). "Export → Agent" saves a prompt that points an agent at `out/AGENTS.md` and the data tables. **If the director wants their own purchase categories**, write `purchase_categories` rules in `core-config.yaml` ([config](reference/config.md)): list the distinct items in `purchases.csv`, draft rules from the largest spending down, rebuild, show them what is in each category and what is left Uncategorized, and correct the ones that caught the wrong item.
+The Purchases and Transactions tabs take AND, OR, NOT and brackets and draw a bar chart of whatever matches. Purchases also groups by category and lists orders worth a second look ("Check these": questions, never errors). "Charges from campus units" (Spending detail) lists every other UC Davis unit that charges the core and marks the new, increased and unidentified ones; name an unidentified one with a `campus_charge_providers` rule once the director knows who it is, never by guessing. "Export → Agent" saves a prompt that points an agent at `out/AGENTS.md` and the data tables. **If the director wants their own purchase categories**, write `purchase_categories` rules in `core-config.yaml` ([config](reference/config.md)): list the distinct items in `purchases.csv`, draft rules from the largest spending down, rebuild, show them what is in each category and what is left Uncategorized, and correct the ones that caught the wrong item.
 
 ### 6. Report back
 
@@ -243,7 +243,7 @@ These come from mistakes made, or nearly made, in the Proteomics Core's own repo
 How each is calculated: [calculations](reference/calculations.md).
 
 - Sign by the account's first digit: 4 and 7 are income (sign flipped), 5 is expense,
-  3 (300001 carry-forward) is excluded and listed for reference only.
+  except 7700xx (recharges paid to other campus units), which are expenses; 3 (300001 carry-forward) is excluded and listed for reference only.
 - The campus income assessment is accounts 770009 and 775004 only. Bad-debt write-offs
   (445100) are reported on their own line and never added to it.
 - Check the assessment against 15% of external sales (410000) month by month, matching

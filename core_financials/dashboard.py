@@ -71,6 +71,10 @@ def build_dashboard_data(fin, use, aggie: dict, checks, cfg, staff: bool, gl=Non
         aggie.pop("payroll_by_cycle", None)
     if staff and use:
         use["unbilled"] = None
+    from . import campus_charges
+    ch = campus_charges.summarize(campus_charges.find(gl, cfg), gl, staff) if gl is not None and len(gl) else None
+    if ch:
+        aggie["campus_charges"] = ch
     missing = {}
     if not fin:
         missing["gl"] = MISSING["gl"]
